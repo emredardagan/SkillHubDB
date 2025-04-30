@@ -54,34 +54,34 @@ Tables (manager_ratings and self_ratings) are set up on startup.
 Run the server:
 node server.js
 
-The server will start at http://localhost:3000.
+The server will start at http://localhost:4005.
 
 
 Usage
 SkillHubDB provides RESTful API endpoints to interact with the database:
 
 Save manager ratings (Growth Skill Pro):
-curl -X POST http://localhost:3000/api/manager-ratings \
+curl -X POST http://localhost:4005/api/manager-ratings \
 -H "Content-Type: application/json" \
 -H "x-api-key: YOUR_SECRET_KEY" \
 -d '{"employee_id":"123","name":"Ahmet","communication":8,"leadership":7}'
 
 
 Save employee self-ratings (Skill Spark):
-curl -X POST http://localhost:3000/api/self-ratings \
+curl -X POST http://localhost:4005/api/self-ratings \
 -H "Content-Type: application/json" \
 -d '{"employee_id":"123","name":"Ahmet","communication":9,"leadership":6}'
 
 
 Retrieve combined ratings (manager-only):
-curl http://localhost:3000/api/combined-ratings/123 \
+curl http://localhost:4005/api/combined-ratings/123 \
 -H "x-api-key: YOUR_SECRET_KEY"
 
 
 Frontend:
 
 Place the Skill Spark HTML form (public/index.html) in the public folder to serve the self-assessment interface.
-Access it at http://localhost:3000/index.html.
+Access it at http://localhost:4005/index.html.
 
 
 

@@ -1,0 +1,112 @@
+{
+  "teamName": "Yazılım Geliştirme Ekibi",
+  "employees": [
+    {
+      "name": "Ahmet Yılmaz",
+      "skills": [
+        { 
+          "skill": "JavaScript", 
+          "score": 4,
+          "group": "Programlama Dilleri" 
+        },
+        { 
+          "skill": "React", 
+          "score": 3,
+          "group": "Frontend Teknolojileri" 
+        },
+        { 
+          "skill": "Node.js", 
+          "score": 4,
+          "group": "Backend Teknolojileri" 
+        },
+        { 
+          "skill": "SQL", 
+          "score": 3,
+          "group": "Veritabanı" 
+        }
+      ]
+    },
+    {
+      "name": "Ayşe Demir",
+      "skills": [
+        { 
+          "skill": "JavaScript", 
+          "score": 5,
+          "group": "Programlama Dilleri" 
+        },
+        { 
+          "skill": "Vue.js", 
+          "score": 5,
+          "group": "Frontend Teknolojileri" 
+        },
+        { 
+          "skill": "Express", 
+          "score": 3,
+          "group": "Backend Teknolojileri" 
+        },
+        { 
+          "skill": "UI/UX Tasarımı", 
+          "score": 4,
+          "group": "Tasarım" 
+        }
+      ]
+    },
+    {
+      "name": "Mehmet Kaya",
+      "skills": [
+        { 
+          "skill": "Python", 
+          "score": 5,
+          "group": "Programlama Dilleri" 
+        },
+        { 
+          "skill": "Django", 
+          "score": 4,
+          "group": "Backend Teknolojileri" 
+        },
+        { 
+          "skill": "PostgreSQL", 
+          "score": 5,
+          "group": "Veritabanı" 
+        },
+        { 
+          "skill": "Docker", 
+          "score": 3,
+          "group": "DevOps" 
+        }
+      ]
+    }
+  ],
+  "groups": [
+    {
+      "name": "Programlama Dilleri",
+      "shortName": "Dil",
+      "hasAverage": true
+    },
+    {
+      "name": "Frontend Teknolojileri",
+      "shortName": "Frontend",
+      "hasAverage": true
+    },
+    {
+      "name": "Backend Teknolojileri",
+      "shortName": "Backend",
+      "hasAverage": true
+    },
+    {
+      "name": "Veritabanı",
+      "shortName": "DB",
+      "hasAverage": true
+    },
+    {
+      "name": "DevOps",
+      "shortName": "DevOps",
+      "hasAverage": true
+    },
+    {
+      "name": "Tasarım",
+      "shortName": "UI/UX",
+      "hasAverage": false
+    }
+  ]
+} 
