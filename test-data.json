@@ -1,112 +1,70 @@
 {
-  "teamName": "Yazılım Geliştirme Ekibi",
+  "teamName": "",
+  "groups": [
+    {
+      "name": "asa",
+      "shortName": "asa",
+      "hasAverage": true,
+      "skills": [
+        "asdas"
+      ]
+    }
+  ],
   "employees": [
     {
-      "name": "Ahmet Yılmaz",
+      "employee": "aaa",
+      "overallAverage": 3,
+      "groupAverages": [
+        {
+          "groupName": "asa",
+          "average": 3
+        }
+      ],
       "skills": [
-        { 
-          "skill": "JavaScript", 
-          "score": 4,
-          "group": "Programlama Dilleri" 
-        },
-        { 
-          "skill": "React", 
+        {
+          "skill": "asdas",
           "score": 3,
-          "group": "Frontend Teknolojileri" 
-        },
-        { 
-          "skill": "Node.js", 
-          "score": 4,
-          "group": "Backend Teknolojileri" 
-        },
-        { 
-          "skill": "SQL", 
-          "score": 3,
-          "group": "Veritabanı" 
+          "rating": "Intermediate",
+          "group": "asa"
         }
       ]
     },
     {
-      "name": "Ayşe Demir",
+      "employee": "bbb",
+      "overallAverage": 5,
+      "groupAverages": [
+        {
+          "groupName": "asa",
+          "average": 5
+        }
+      ],
       "skills": [
-        { 
-          "skill": "JavaScript", 
+        {
+          "skill": "asdas",
           "score": 5,
-          "group": "Programlama Dilleri" 
-        },
-        { 
-          "skill": "Vue.js", 
-          "score": 5,
-          "group": "Frontend Teknolojileri" 
-        },
-        { 
-          "skill": "Express", 
-          "score": 3,
-          "group": "Backend Teknolojileri" 
-        },
-        { 
-          "skill": "UI/UX Tasarımı", 
-          "score": 4,
-          "group": "Tasarım" 
+          "rating": "Skilled",
+          "group": "asa"
         }
       ]
     },
     {
-      "name": "Mehmet Kaya",
+      "employee": "ccc",
+      "overallAverage": 9,
+      "groupAverages": [
+        {
+          "groupName": "asa",
+          "average": 9
+        }
+      ],
       "skills": [
-        { 
-          "skill": "Python", 
-          "score": 5,
-          "group": "Programlama Dilleri" 
-        },
-        { 
-          "skill": "Django", 
-          "score": 4,
-          "group": "Backend Teknolojileri" 
-        },
-        { 
-          "skill": "PostgreSQL", 
-          "score": 5,
-          "group": "Veritabanı" 
-        },
-        { 
-          "skill": "Docker", 
-          "score": 3,
-          "group": "DevOps" 
+        {
+          "skill": "asdas",
+          "score": 9,
+          "rating": "Excellent",
+          "group": "asa"
         }
       ]
     }
   ],
-  "groups": [
-    {
-      "name": "Programlama Dilleri",
-      "shortName": "Dil",
-      "hasAverage": true
-    },
-    {
-      "name": "Frontend Teknolojileri",
-      "shortName": "Frontend",
-      "hasAverage": true
-    },
-    {
-      "name": "Backend Teknolojileri",
-      "shortName": "Backend",
-      "hasAverage": true
-    },
-    {
-      "name": "Veritabanı",
-      "shortName": "DB",
-      "hasAverage": true
-    },
-    {
-      "name": "DevOps",
-      "shortName": "DevOps",
-      "hasAverage": true
-    },
-    {
-      "name": "Tasarım",
-      "shortName": "UI/UX",
-      "hasAverage": false
-    }
-  ]
-} 
+  "exportDate": "2025-05-02T11:31:16.751Z"
+}

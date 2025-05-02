@@ -8,7 +8,7 @@ const swaggerUi = require('swagger-ui-express');
 
 const app = express();
 const PORT = process.env.PORT || 4005;
-const HOST = process.env.HOST || '0.0.0.0';
+const HOST = '0.0.0.0'; // Tüm ağ arayüzlerinden gelen bağlantıları dinle
 
 // Sabit API anahtarı (UUID)
 const API_KEY = process.env.API_KEY || '38f48b70-9005-4718-b865-aeb5b94d7457';
@@ -28,9 +28,13 @@ const swaggerOptions = {
     },
     servers: [
       {
-        url: process.env.API_URL || `http://localhost:${PORT}`,
-        description: 'API Sunucusu',
+        url: `http://localhost:${PORT}`,
+        description: 'Yerel Geliştirme Sunucusu (localhost)'
       },
+      {
+        url: `/`,
+        description: 'Bağıl Yol (Tarayıcı URL\'sini kullanır)'
+      }
     ],
     components: {
       securitySchemes: {
@@ -53,13 +57,48 @@ const swaggerOptions = {
 const swaggerSpec = swaggerJsdoc(swaggerOptions);
 
 // Middleware
-app.use(cors());
+// CORS Önbellek Kontrolü
+app.use((req, res, next) => {
+  // Tüm domainlere izin ver
+  res.header('Access-Control-Allow-Origin', '*');
+  res.header('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS, PATCH');
+  res.header('Access-Control-Allow-Headers', 'Origin, X-Requested-With, Content-Type, Accept, x-api-key, Authorization');
+  
+  // Tarayıcı önbelleğini devre dışı bırak
+  res.header('Cache-Control', 'no-store, no-cache, must-revalidate');
+  res.header('Pragma', 'no-cache');
+  res.header('Expires', '0');
+  
+  // OPTIONS istekleri için hızlıca yanıt ver
+  if (req.method === 'OPTIONS') {
+    return res.status(204).send('');
+  }
+  
+  next();
+});
+
+app.use(cors({
+  origin: '*', // Tüm kaynaklara izin ver
+  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS', 'PATCH'],
+  allowedHeaders: ['Content-Type', 'x-api-key', 'Authorization', 'Origin', 'Accept', 'X-Requested-With'],
+  credentials: false,
+  preflightContinue: false,
+  optionsSuccessStatus: 204,
+  maxAge: 86400 // CORS önbellek süresi (24 saat)
+}));
 app.use(express.json());
 
 // Swagger UI
-app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec, { 
-  customCss: '.swagger-ui .topbar { display: none }',
-  customSiteTitle: "SkillHubDB API Dokümantasyonu"
+app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec, {
+  customCss: '.swagger-ui .topbar { display: none } .swagger-ui .info .title { display: flex; flex-direction: column; } .swagger-ui .info .title:after { content: "Not: API Key eklemeyi unutmayın."; font-size: 14px; font-weight: normal; background: #f0f8ff; padding: 10px; margin: 10px 0; border-radius: 5px; border: 1px solid #add8e6; }',
+  customSiteTitle: "SkillHubDB API Dokümantasyonu",
+  swaggerOptions: {
+    persistAuthorization: true,
+    displayRequestDuration: true,
+    docExpansion: "list",
+    filter: true,
+    withCredentials: false // CORS için credentials kullanma
+  }
 }));
 
 // Ana sayfa - doğrudan Swagger'a yönlendir
@@ -712,5 +751,6 @@ function closeServer() {
 const server = app.listen(PORT, HOST, () => {
   console.log(`Server running on http://${HOST}:${PORT}`);
   console.log(`API Key: ${API_KEY}`);
-  console.log(`API Dokümantasyonu: http://${HOST}:${PORT}/api-docs`);
+  console.log(`API Dokümantasyonu (lokal): http://localhost:${PORT}/api-docs`);
+  console.log(`API Dokümantasyonu (ağ): http://<sunucu-ip>:${PORT}/api-docs`);
 }); 
