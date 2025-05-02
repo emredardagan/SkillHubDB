@@ -8,6 +8,7 @@ const swaggerUi = require('swagger-ui-express');
 
 const app = express();
 const PORT = process.env.PORT || 4005;
+const HOST = process.env.HOST || '0.0.0.0';
 
 // Sabit API anahtarı (UUID)
 const API_KEY = process.env.API_KEY || '38f48b70-9005-4718-b865-aeb5b94d7457';
@@ -22,13 +23,13 @@ const swaggerOptions = {
       description: 'SkillHubDB API Dokümantasyonu - Beceri değerlendirme sistemi için merkezi SQLite veritabanı',
       contact: {
         name: 'API Desteği',
-        url: 'https://github.com/your-username/SkillHubDB',
+        url: 'https://github.com/emredardagan/SkillHubDB',
       },
     },
     servers: [
       {
-        url: `http://localhost:${PORT}`,
-        description: 'Geliştirme Sunucusu',
+        url: process.env.API_URL || `http://localhost:${PORT}`,
+        description: 'API Sunucusu',
       },
     ],
     components: {
@@ -54,7 +55,6 @@ const swaggerSpec = swaggerJsdoc(swaggerOptions);
 // Middleware
 app.use(cors());
 app.use(express.json());
-app.use(express.static(path.join(__dirname, 'public')));
 
 // Swagger UI
 app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec, { 
@@ -62,13 +62,13 @@ app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec, {
   customSiteTitle: "SkillHubDB API Dokümantasyonu"
 }));
 
+// Ana sayfa - doğrudan Swagger'a yönlendir
+app.get('/', (req, res) => {
+  res.redirect('/api-docs');
+});
+
 // API key middleware - Tüm API istekleri için kontrol
 app.use('/api', (req, res, next) => {
-  // Self-ratings endpoint'i hariç tüm isteklerde API anahtarı gerekli
-  if (req.path === '/self-ratings' && req.method === 'POST') {
-    return next();
-  }
-  
   const apiKey = req.headers['x-api-key'];
   
   if (!apiKey || apiKey !== API_KEY) {
@@ -160,33 +160,6 @@ function createTables(db) {
       console.error('Error creating employee_skills table:', err.message);
     } else {
       console.log('employee_skills table ready');
-    }
-  });
-
-  // Eski tablolar da korundu
-  db.run(`CREATE TABLE IF NOT EXISTS manager_ratings (
-    employee_id TEXT PRIMARY KEY,
-    name TEXT,
-    communication INTEGER,
-    leadership INTEGER
-  )`, (err) => {
-    if (err) {
-      console.error('Error creating manager_ratings table:', err.message);
-    } else {
-      console.log('manager_ratings table ready');
-    }
-  });
-  
-  db.run(`CREATE TABLE IF NOT EXISTS self_ratings (
-    employee_id TEXT PRIMARY KEY,
-    name TEXT,
-    communication INTEGER,
-    leadership INTEGER
-  )`, (err) => {
-    if (err) {
-      console.error('Error creating self_ratings table:', err.message);
-    } else {
-      console.log('self_ratings table ready');
     }
   });
 }
@@ -707,236 +680,37 @@ function addEmployeeSkill(employeeId, skillId, score) {
   });
 }
 
-/**
- * @swagger
- * tags:
- *   name: Legacy
- *   description: Eski API'ler (Geriye uyumluluk için)
- */
+// Process kapanma olaylarını yakala
+process.on('SIGTERM', () => {
+  console.log('SIGTERM signal received: closing HTTP server');
+  closeServer();
+});
 
-/**
- * @swagger
- * /api/manager-ratings:
- *   post:
- *     summary: Yönetici değerlendirmelerini kaydeder
- *     tags: [Legacy]
- *     security:
- *       - ApiKeyAuth: []
- *     requestBody:
- *       required: true
- *       content:
- *         application/json:
- *           schema:
- *             type: object
- *             required:
- *               - employee_id
- *               - name
- *               - communication
- *               - leadership
- *             properties:
- *               employee_id:
- *                 type: string
- *               name:
- *                 type: string
- *               communication:
- *                 type: integer
- *               leadership:
- *                 type: integer
- *     responses:
- *       200:
- *         description: Değerlendirme başarıyla kaydedildi
- *       400:
- *         description: Gerekli alanlar eksik
- *       401:
- *         description: Yetkisiz erişim
- *       500:
- *         description: Sunucu hatası
- */
-app.post('/api/manager-ratings', (req, res) => {
-  const { employee_id, name, communication, leadership } = req.body;
-  
-  if (!employee_id || !name || communication === undefined || leadership === undefined) {
-    return res.status(400).json({ error: 'Missing required fields' });
-  }
-  
-  const sql = `INSERT OR REPLACE INTO manager_ratings (employee_id, name, communication, leadership)
-               VALUES (?, ?, ?, ?)`;
-  
-  db.run(sql, [employee_id, name, communication, leadership], function(err) {
+process.on('SIGINT', () => {
+  console.log('SIGINT signal received: closing HTTP server');
+  closeServer();
+});
+
+// Sunucuyu temiz bir şekilde kapat
+function closeServer() {
+  db.close(err => {
     if (err) {
-      return res.status(500).json({ error: err.message });
+      console.error('Error closing database:', err.message);
+    } else {
+      console.log('Database connection closed');
     }
     
-    res.json({
-      message: 'Manager ratings saved successfully',
-      data: { employee_id, name, communication, leadership }
+    // Sunucuyu kapat
+    server.close(() => {
+      console.log('HTTP server closed');
+      process.exit(0);
     });
   });
-});
-
-/**
- * @swagger
- * /api/self-ratings:
- *   post:
- *     summary: Çalışan öz değerlendirmelerini kaydeder
- *     tags: [Legacy]
- *     requestBody:
- *       required: true
- *       content:
- *         application/json:
- *           schema:
- *             type: object
- *             required:
- *               - employee_id
- *               - name
- *               - communication
- *               - leadership
- *             properties:
- *               employee_id:
- *                 type: string
- *               name:
- *                 type: string
- *               communication:
- *                 type: integer
- *               leadership:
- *                 type: integer
- *     responses:
- *       200:
- *         description: Değerlendirme başarıyla kaydedildi
- *       400:
- *         description: Gerekli alanlar eksik
- *       500:
- *         description: Sunucu hatası
- */
-app.post('/api/self-ratings', (req, res) => {
-  const { employee_id, name, communication, leadership } = req.body;
-  
-  if (!employee_id || !name || communication === undefined || leadership === undefined) {
-    return res.status(400).json({ error: 'Missing required fields' });
-  }
-  
-  const sql = `INSERT OR REPLACE INTO self_ratings (employee_id, name, communication, leadership)
-               VALUES (?, ?, ?, ?)`;
-  
-  db.run(sql, [employee_id, name, communication, leadership], function(err) {
-    if (err) {
-      return res.status(500).json({ error: err.message });
-    }
-    
-    res.json({
-      message: 'Self ratings saved successfully',
-      data: { employee_id, name, communication, leadership }
-    });
-  });
-});
-
-/**
- * @swagger
- * /api/combined-ratings/{employee_id}:
- *   get:
- *     summary: Bir çalışanın yönetici ve öz değerlendirmelerini birleştirerek getirir
- *     tags: [Legacy]
- *     security:
- *       - ApiKeyAuth: []
- *     parameters:
- *       - in: path
- *         name: employee_id
- *         schema:
- *           type: string
- *         required: true
- *         description: Çalışan ID
- *     responses:
- *       200:
- *         description: Birleştirilmiş değerlendirmeler
- *       401:
- *         description: Yetkisiz erişim
- *       404:
- *         description: Çalışan bulunamadı
- *       500:
- *         description: Sunucu hatası
- */
-app.get('/api/combined-ratings/:employee_id', (req, res) => {
-  const { employee_id } = req.params;
-  
-  const sql = `
-    SELECT 
-      m.employee_id,
-      m.name,
-      m.communication as manager_communication,
-      m.leadership as manager_leadership,
-      s.communication as self_communication,
-      s.leadership as self_leadership
-    FROM 
-      manager_ratings m
-    LEFT JOIN 
-      self_ratings s ON m.employee_id = s.employee_id
-    WHERE 
-      m.employee_id = ?
-  `;
-  
-  db.get(sql, [employee_id], (err, row) => {
-    if (err) {
-      return res.status(500).json({ error: err.message });
-    }
-    
-    if (!row) {
-      return res.status(404).json({ error: 'Employee not found' });
-    }
-    
-    res.json({
-      employee_id: row.employee_id,
-      name: row.name,
-      ratings: {
-        communication: {
-          manager: row.manager_communication,
-          self: row.self_communication || null
-        },
-        leadership: {
-          manager: row.manager_leadership,
-          self: row.self_leadership || null
-        }
-      }
-    });
-  });
-});
-
-/**
- * @swagger
- * /api/employees:
- *   get:
- *     summary: Tüm çalışanları değerlendirmeleri ile birlikte getirir
- *     tags: [Legacy]
- *     security:
- *       - ApiKeyAuth: []
- *     responses:
- *       200:
- *         description: Çalışanların listesi
- *       401:
- *         description: Yetkisiz erişim
- *       500:
- *         description: Sunucu hatası
- */
-app.get('/api/employees', (req, res) => {
-  const sql = `
-    SELECT 
-      m.employee_id,
-      m.name
-    FROM 
-      manager_ratings m
-  `;
-  
-  db.all(sql, [], (err, rows) => {
-    if (err) {
-      return res.status(500).json({ error: err.message });
-    }
-    
-    res.json({ employees: rows });
-  });
-});
+}
 
 // Start the server
-app.listen(PORT, () => {
-  console.log(`Server running on http://localhost:${PORT}`);
+const server = app.listen(PORT, HOST, () => {
+  console.log(`Server running on http://${HOST}:${PORT}`);
   console.log(`API Key: ${API_KEY}`);
-  console.log(`API Dokümantasyonu: http://localhost:${PORT}/api-docs`);
+  console.log(`API Dokümantasyonu: http://${HOST}:${PORT}/api-docs`);
 }); 
