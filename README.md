@@ -64,13 +64,13 @@ Save manager ratings (Growth Skill Pro):
 curl -X POST http://localhost:4005/api/manager-ratings \
 -H "Content-Type: application/json" \
 -H "x-api-key: YOUR_SECRET_KEY" \
--d '{"employee_id":"123","name":"Ahmet","communication":8,"leadership":7}'
+-d '{"employee_id":"123","name":"John","communication":8,"leadership":7}'
 
 
 Save employee self-ratings (Skill Spark):
 curl -X POST http://localhost:4005/api/self-ratings \
 -H "Content-Type: application/json" \
--d '{"employee_id":"123","name":"Ahmet","communication":9,"leadership":6}'
+-d '{"employee_id":"123","name":"John","communication":9,"leadership":6}'
 
 
 Retrieve combined ratings (manager-only):

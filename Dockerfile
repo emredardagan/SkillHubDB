@@ -1,19 +1,19 @@
 FROM node:18-alpine
 
-# Çalışma dizini oluştur
+# Create working directory
 WORKDIR /app
 
-# package.json ve package-lock.json'u kopyala
+# Copy package files
 COPY package*.json ./
 
-# Bağımlılıkları yükle
-RUN npm install --production
+# Install dependencies
+RUN npm install
 
-# Projeyi kopyala
+# Copy application code
 COPY . .
 
-# Uygulama portunu aç
+# Expose application port
 EXPOSE 4005
 
-# Uygulamayı başlat
+# Start the application
 CMD ["node", "server.js"] 

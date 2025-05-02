@@ -8,32 +8,32 @@ const swaggerUi = require('swagger-ui-express');
 
 const app = express();
 const PORT = process.env.PORT || 4005;
-const HOST = '0.0.0.0'; // Tüm ağ arayüzlerinden gelen bağlantıları dinle
+const HOST = '0.0.0.0'; // Listen to all network interfaces
 
-// Sabit API anahtarı (UUID)
+// Fixed API key (UUID)
 const API_KEY = process.env.API_KEY || '38f48b70-9005-4718-b865-aeb5b94d7457';
 
-// Swagger yapılandırması
+// Swagger configuration
 const swaggerOptions = {
   definition: {
     openapi: '3.0.0',
     info: {
       title: 'SkillHubDB API',
       version: '1.0.0',
-      description: 'SkillHubDB API Dokümantasyonu - Beceri değerlendirme sistemi için merkezi SQLite veritabanı',
+      description: 'SkillHubDB API Documentation - Central SQLite database for Growth Skill Pro and Skill Spark',
       contact: {
-        name: 'API Desteği',
+        name: 'API Support',
         url: 'https://github.com/emredardagan/SkillHubDB',
       },
     },
     servers: [
       {
         url: `http://localhost:${PORT}`,
-        description: 'Yerel Geliştirme Sunucusu (localhost)'
+        description: 'Local Development Server (localhost)'
       },
       {
         url: `/`,
-        description: 'Bağıl Yol (Tarayıcı URL\'sini kullanır)'
+        description: 'Relative Path (Use Browser URL)'
       }
     ],
     components: {
@@ -51,25 +51,25 @@ const swaggerOptions = {
       },
     ],
   },
-  apis: ['./server.js'], // API rotalarının bulunduğu dosyalar
+  apis: ['./server.js'], // Files containing API routes
 };
 
 const swaggerSpec = swaggerJsdoc(swaggerOptions);
 
 // Middleware
-// CORS Önbellek Kontrolü
+// CORS Cache Control
 app.use((req, res, next) => {
-  // Tüm domainlere izin ver
+  // Allow all domains
   res.header('Access-Control-Allow-Origin', '*');
   res.header('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS, PATCH');
   res.header('Access-Control-Allow-Headers', 'Origin, X-Requested-With, Content-Type, Accept, x-api-key, Authorization');
   
-  // Tarayıcı önbelleğini devre dışı bırak
+  // Disable browser cache
   res.header('Cache-Control', 'no-store, no-cache, must-revalidate');
   res.header('Pragma', 'no-cache');
   res.header('Expires', '0');
   
-  // OPTIONS istekleri için hızlıca yanıt ver
+  // Respond quickly for OPTIONS requests
   if (req.method === 'OPTIONS') {
     return res.status(204).send('');
   }
@@ -78,35 +78,39 @@ app.use((req, res, next) => {
 });
 
 app.use(cors({
-  origin: '*', // Tüm kaynaklara izin ver
+  origin: '*', // Allow all sources
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS', 'PATCH'],
   allowedHeaders: ['Content-Type', 'x-api-key', 'Authorization', 'Origin', 'Accept', 'X-Requested-With'],
   credentials: false,
   preflightContinue: false,
   optionsSuccessStatus: 204,
-  maxAge: 86400 // CORS önbellek süresi (24 saat)
+  maxAge: 86400 // CORS cache duration (24 hours)
 }));
 app.use(express.json());
 
 // Swagger UI
 app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec, {
-  customCss: '.swagger-ui .topbar { display: none } .swagger-ui .info .title { display: flex; flex-direction: column; } .swagger-ui .info .title:after { content: "Not: API Key eklemeyi unutmayın."; font-size: 14px; font-weight: normal; background: #f0f8ff; padding: 10px; margin: 10px 0; border-radius: 5px; border: 1px solid #add8e6; }',
-  customSiteTitle: "SkillHubDB API Dokümantasyonu",
+  customCss: '.swagger-ui .topbar { display: none } .swagger-ui .info .title { display: flex; flex-direction: column; } .swagger-ui .info .title:after { content: "Note: Don\'t forget to add API Key."; font-size: 14px; font-weight: normal; background: #f0f8ff; padding: 10px; margin: 10px 0; border-radius: 5px; border: 1px solid #add8e6; }',
+  customSiteTitle: "SkillHubDB API Documentation",
   swaggerOptions: {
     persistAuthorization: true,
     displayRequestDuration: true,
     docExpansion: "list",
     filter: true,
-    withCredentials: false // CORS için credentials kullanma
+    withCredentials: false, // Use credentials for CORS
+    defaultModelsExpandDepth: 1, // Default expansion depth for models
+    defaultModelExpandDepth: 1,  // Default expansion depth for model schema
+    showExtensions: true,        // Show Swagger extensions
+    showCommonExtensions: true   // Show common extensions
   }
 }));
 
-// Ana sayfa - doğrudan Swagger'a yönlendir
+// Home page - Redirect to Swagger
 app.get('/', (req, res) => {
   res.redirect('/api-docs');
 });
 
-// API key middleware - Tüm API istekleri için kontrol
+// API key middleware - Check for all API requests
 app.use('/api', (req, res, next) => {
   const apiKey = req.headers['x-api-key'];
   
@@ -124,14 +128,14 @@ const db = new sqlite3.Database('./database.db', (err) => {
   } else {
     console.log('Connected to the SQLite database.');
     
-    // Tüm tabloları oluştur
+    // Create all tables
     createTables(db);
   }
 });
 
-// Yeni veritabanı şeması oluştur
+  // Create new database schema
 function createTables(db) {
-  // Takımlar tablosu
+  // Teams table
   db.run(`CREATE TABLE IF NOT EXISTS teams (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     name TEXT NOT NULL UNIQUE
@@ -143,7 +147,7 @@ function createTables(db) {
     }
   });
 
-  // Çalışanlar tablosu
+  // Employees table
   db.run(`CREATE TABLE IF NOT EXISTS employees (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     name TEXT NOT NULL,
@@ -157,7 +161,7 @@ function createTables(db) {
     }
   });
 
-  // Beceri grupları tablosu
+  // Skill groups table
   db.run(`CREATE TABLE IF NOT EXISTS skill_groups (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     name TEXT NOT NULL,
@@ -171,7 +175,7 @@ function createTables(db) {
     }
   });
 
-  // Beceriler tablosu
+  // Skills table
   db.run(`CREATE TABLE IF NOT EXISTS skills (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     name TEXT NOT NULL,
@@ -185,7 +189,7 @@ function createTables(db) {
     }
   });
 
-  // Çalışan becerileri tablosu (ilişki tablosu)
+  // Employee skills table (relationship table)
   db.run(`CREATE TABLE IF NOT EXISTS employee_skills (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     employee_id INTEGER NOT NULL,
@@ -216,13 +220,13 @@ function createTables(db) {
  *       properties:
  *         id:
  *           type: integer
- *           description: Takım ID
+ *           description: Team ID
  *         name:
  *           type: string
- *           description: Takım adı
+ *           description: Team Name
  *       example:
  *         id: 1
- *         name: Yazılım Geliştirme Ekibi
+ *         name: Tardis
  *     Employee:
  *       type: object
  *       required:
@@ -230,13 +234,13 @@ function createTables(db) {
  *       properties:
  *         id:
  *           type: integer
- *           description: Çalışan ID
+ *           description: Employee ID
  *         name:
  *           type: string
- *           description: Çalışan adı
+ *           description: Employee Name
  *         team_id:
  *           type: integer
- *           description: Takım ID
+ *           description: Team ID
  *       example:
  *         id: 1
  *         name: Ahmet Yılmaz
@@ -249,20 +253,20 @@ function createTables(db) {
  *       properties:
  *         id:
  *           type: integer
- *           description: Grup ID
+ *           description: Group ID
  *         name:
  *           type: string
- *           description: Grup adı
+ *           description: Group Name
  *         short_name:
  *           type: string
- *           description: Grup kısa adı
+ *           description: Group Short Name
  *         has_average:
  *           type: boolean
- *           description: Grup ortalaması hesaplanacak mı?
+ *           description: Group Average Calculated?
  *       example:
  *         id: 1
- *         name: Programlama Dilleri
- *         short_name: Dil
+ *         name: Programming Languages
+ *         short_name: Lang
  *         has_average: true
  *     Skill:
  *       type: object
@@ -271,13 +275,13 @@ function createTables(db) {
  *       properties:
  *         id:
  *           type: integer
- *           description: Beceri ID
+ *           description: Skill ID
  *         name:
  *           type: string
- *           description: Beceri adı
+ *           description: Skill Name
  *         group_id:
  *           type: integer
- *           description: Grup ID
+ *           description: Group ID
  *       example:
  *         id: 1
  *         name: JavaScript
@@ -287,16 +291,16 @@ function createTables(db) {
  *       properties:
  *         skill_name:
  *           type: string
- *           description: Beceri adı
+ *           description: Skill Name
  *         group_name:
  *           type: string
- *           description: Grup adı
+ *           description: Group Name
  *         score:
  *           type: integer
- *           description: Beceri puanı (1-5)
+ *           description: Skill Score (1-5)
  *       example:
  *         skill_name: JavaScript
- *         group_name: Programlama Dilleri
+ *         group_name: Programming Languages
  *         score: 4
  *     ImportData:
  *       type: object
@@ -307,10 +311,10 @@ function createTables(db) {
  *       properties:
  *         teamName:
  *           type: string
- *           description: Takım adı
+ *           description: Team Name
  *         employees:
  *           type: array
- *           description: Çalışanlar listesi
+ *           description: Employees List
  *           items:
  *             type: object
  *             properties:
@@ -329,7 +333,7 @@ function createTables(db) {
  *                       type: string
  *         groups:
  *           type: array
- *           description: Beceri grupları
+ *           description: Skill Groups
  *           items:
  *             type: object
  *             properties:
@@ -345,20 +349,20 @@ function createTables(db) {
  * @swagger
  * tags:
  *   name: Teams
- *   description: Takımlarla ilgili API'ler
+ *   description: Teams related APIs
  */
 
 /**
  * @swagger
  * /api/teams:
  *   get:
- *     summary: Tüm takımları listeler
+ *     summary: Lists all teams
  *     tags: [Teams]
  *     security:
  *       - ApiKeyAuth: []
  *     responses:
  *       200:
- *         description: Takımların listesi
+ *         description: List of teams
  *         content:
  *           application/json:
  *             schema:
@@ -369,16 +373,88 @@ function createTables(db) {
  *                   items:
  *                     $ref: '#/components/schemas/Team'
  *       401:
- *         description: Yetkisiz erişim
+ *         description: Unauthorized access
  *       500:
- *         description: Sunucu hatası
+ *         description: Server error
  */
 app.get('/api/teams', (req, res) => {
-  db.all('SELECT * FROM teams', (err, teams) => {
+  // First try to import teams from data.json if table is empty
+  db.get('SELECT COUNT(*) as count FROM teams', (err, result) => {
     if (err) {
       return res.status(500).json({ error: err.message });
     }
-    res.json({ teams });
+    
+    // If the teams table is empty, import teams from data.json
+    if (result.count === 0) {
+      try {
+        const fs = require('fs');
+        const dataJson = JSON.parse(fs.readFileSync('data.json', 'utf8'));
+        
+        // Start transaction
+        db.serialize(() => {
+          db.run('BEGIN TRANSACTION');
+          
+          const promises = dataJson.map(item => {
+            return new Promise((resolve, reject) => {
+              db.run('INSERT OR IGNORE INTO teams (name) VALUES (?)', [item.teamName], function(err) {
+                if (err) {
+                  reject(err);
+                } else {
+                  resolve();
+                }
+              });
+            });
+          });
+          
+          Promise.all(promises)
+            .then(() => {
+              db.run('COMMIT', err => {
+                if (err) {
+                  console.error('Error committing transaction:', err.message);
+                  db.run('ROLLBACK');
+                }
+                
+                // Now query all teams
+                db.all('SELECT * FROM teams', (err, teams) => {
+                  if (err) {
+                    return res.status(500).json({ error: err.message });
+                  }
+                  res.json({ teams });
+                });
+              });
+            })
+            .catch(err => {
+              console.error('Error importing teams:', err.message);
+              db.run('ROLLBACK');
+              
+              // Just return existing teams
+              db.all('SELECT * FROM teams', (err, teams) => {
+                if (err) {
+                  return res.status(500).json({ error: err.message });
+                }
+                res.json({ teams });
+              });
+            });
+        });
+      } catch (err) {
+        console.error('Error reading data.json:', err.message);
+        // Continue with original query
+        db.all('SELECT * FROM teams', (err, teams) => {
+          if (err) {
+            return res.status(500).json({ error: err.message });
+          }
+          res.json({ teams });
+        });
+      }
+    } else {
+      // Teams exist, just query them
+      db.all('SELECT * FROM teams', (err, teams) => {
+        if (err) {
+          return res.status(500).json({ error: err.message });
+        }
+        res.json({ teams });
+      });
+    }
   });
 });
 
@@ -386,7 +462,7 @@ app.get('/api/teams', (req, res) => {
  * @swagger
  * /api/teams/{teamId}/employees:
  *   get:
- *     summary: Bir takımın tüm çalışanlarını getirir
+ *     summary: Get all employees of a team
  *     tags: [Teams]
  *     security:
  *       - ApiKeyAuth: []
@@ -396,10 +472,10 @@ app.get('/api/teams', (req, res) => {
  *         schema:
  *           type: integer
  *         required: true
- *         description: Takım ID
+ *         description: Team ID
  *     responses:
  *       200:
- *         description: Çalışanların listesi
+ *         description: List of employees
  *         content:
  *           application/json:
  *             schema:
@@ -410,9 +486,9 @@ app.get('/api/teams', (req, res) => {
  *                   items:
  *                     $ref: '#/components/schemas/Employee'
  *       401:
- *         description: Yetkisiz erişim
+ *         description: Unauthorized access
  *       500:
- *         description: Sunucu hatası
+ *         description: Server error
  */
 app.get('/api/teams/:teamId/employees', (req, res) => {
   const { teamId } = req.params;
@@ -429,14 +505,14 @@ app.get('/api/teams/:teamId/employees', (req, res) => {
  * @swagger
  * tags:
  *   name: Employees
- *   description: Çalışanlarla ilgili API'ler
+ *   description: Employee related APIs
  */
 
 /**
  * @swagger
  * /api/employees/{employeeId}/skills:
  *   get:
- *     summary: Bir çalışanın tüm becerilerini getirir
+ *     summary: Get all skills of an employee
  *     tags: [Employees]
  *     security:
  *       - ApiKeyAuth: []
@@ -446,10 +522,10 @@ app.get('/api/teams/:teamId/employees', (req, res) => {
  *         schema:
  *           type: integer
  *         required: true
- *         description: Çalışan ID
+ *         description: Employee ID
  *     responses:
  *       200:
- *         description: Becerilerin listesi
+ *         description: List of skills
  *         content:
  *           application/json:
  *             schema:
@@ -460,9 +536,9 @@ app.get('/api/teams/:teamId/employees', (req, res) => {
  *                   items:
  *                     $ref: '#/components/schemas/EmployeeSkill'
  *       401:
- *         description: Yetkisiz erişim
+ *         description: Unauthorized access
  *       500:
- *         description: Sunucu hatası
+ *         description: Server error
  */
 app.get('/api/employees/:employeeId/skills', (req, res) => {
   const { employeeId } = req.params;
@@ -494,14 +570,14 @@ app.get('/api/employees/:employeeId/skills', (req, res) => {
  * @swagger
  * tags:
  *   name: Data
- *   description: Veri yükleme API'leri
+ *   description: Data import APIs
  */
 
 /**
  * @swagger
  * /api/import-data:
  *   post:
- *     summary: JSON verilerini içe aktarır
+ *     summary: Import JSON data
  *     tags: [Data]
  *     security:
  *       - ApiKeyAuth: []
@@ -513,7 +589,7 @@ app.get('/api/employees/:employeeId/skills', (req, res) => {
  *             $ref: '#/components/schemas/ImportData'
  *     responses:
  *       200:
- *         description: Veriler başarıyla içe aktarıldı
+ *         description: Data imported successfully
  *         content:
  *           application/json:
  *             schema:
@@ -528,11 +604,11 @@ app.get('/api/employees/:employeeId/skills', (req, res) => {
  *                 groupCount:
  *                   type: integer
  *       400:
- *         description: Geçersiz veri formatı
+ *         description: Invalid data format
  *       401:
- *         description: Yetkisiz erişim
+ *         description: Unauthorized access
  *       500:
- *         description: Sunucu hatası
+ *         description: Server error
  */
 app.post('/api/import-data', (req, res) => {
   const data = req.body;
@@ -541,7 +617,7 @@ app.post('/api/import-data', (req, res) => {
     return res.status(400).json({ error: 'Invalid data format' });
   }
 
-  // Verileri işle ve veritabanına ekle
+  // Process data and insert into database
   importData(data)
     .then(() => {
       res.json({ 
@@ -556,15 +632,178 @@ app.post('/api/import-data', (req, res) => {
     });
 });
 
-// Veri import fonksiyonu
+/**
+ * @swagger
+ * /api/import-teams-from-json:
+ *   post:
+ *     summary: Import all teams from data.json file
+ *     tags: [Data]
+ *     security:
+ *       - ApiKeyAuth: []
+ *     responses:
+ *       200:
+ *         description: Teams imported successfully
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 message:
+ *                   type: string
+ *                 count:
+ *                   type: integer
+ *       401:
+ *         description: Unauthorized access
+ *       500:
+ *         description: Server error
+ */
+app.post('/api/import-teams-from-json', (req, res) => {
+  try {
+    const fs = require('fs');
+    const dataJson = JSON.parse(fs.readFileSync('data.json', 'utf8'));
+    
+    // Start transaction
+    db.serialize(() => {
+      db.run('BEGIN TRANSACTION');
+      
+      let importedCount = 0;
+      const promises = dataJson.map(item => {
+        return new Promise((resolve, reject) => {
+          db.run('INSERT OR IGNORE INTO teams (name) VALUES (?)', [item.teamName], function(err) {
+            if (err) {
+              reject(err);
+            } else {
+              if (this.changes > 0) {
+                importedCount++;
+              }
+              resolve();
+            }
+          });
+        });
+      });
+      
+      Promise.all(promises)
+        .then(() => {
+          db.run('COMMIT', err => {
+            if (err) {
+              throw err;
+            }
+            res.json({ 
+              message: 'Teams imported successfully from data.json', 
+              count: importedCount 
+            });
+          });
+        })
+        .catch(err => {
+          db.run('ROLLBACK');
+          throw err;
+        });
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+/**
+ * @swagger
+ * /api/reset-database:
+ *   post:
+ *     summary: Reset the database and reimport teams from data.json
+ *     tags: [Data]
+ *     security:
+ *       - ApiKeyAuth: []
+ *     responses:
+ *       200:
+ *         description: Database reset successfully
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 message:
+ *                   type: string
+ *                 teamsImported:
+ *                   type: integer
+ *       401:
+ *         description: Unauthorized access
+ *       500:
+ *         description: Server error
+ */
+app.post('/api/reset-database', (req, res) => {
+  try {
+    db.serialize(() => {
+      // Start transaction
+      db.run('BEGIN TRANSACTION');
+      
+      // Delete all data from tables
+      db.run('DELETE FROM employee_skills', err => {
+        if (err) throw err;
+        
+        db.run('DELETE FROM skills', err => {
+          if (err) throw err;
+          
+          db.run('DELETE FROM skill_groups', err => {
+            if (err) throw err;
+            
+            db.run('DELETE FROM employees', err => {
+              if (err) throw err;
+              
+              db.run('DELETE FROM teams', err => {
+                if (err) throw err;
+                
+                // Import teams from data.json
+                const fs = require('fs');
+                const dataJson = JSON.parse(fs.readFileSync('data.json', 'utf8'));
+                
+                let teamsImported = 0;
+                const promises = dataJson.map(item => {
+                  return new Promise((resolve, reject) => {
+                    db.run('INSERT INTO teams (name) VALUES (?)', [item.teamName], function(err) {
+                      if (err) {
+                        reject(err);
+                      } else {
+                        teamsImported++;
+                        resolve();
+                      }
+                    });
+                  });
+                });
+                
+                Promise.all(promises)
+                  .then(() => {
+                    db.run('COMMIT', err => {
+                      if (err) throw err;
+                      
+                      res.json({ 
+                        message: 'Database reset successfully and teams imported', 
+                        teamsImported 
+                      });
+                    });
+                  })
+                  .catch(err => {
+                    db.run('ROLLBACK');
+                    throw err;
+                  });
+              });
+            });
+          });
+        });
+      });
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Data import function
 async function importData(data) {
   return new Promise((resolve, reject) => {
-    // Transaction başlat
+    // Start transaction
     db.serialize(() => {
       db.run('BEGIN TRANSACTION');
 
       try {
-        // 1. Takım ekle
+        // 1. Add team
         db.run('INSERT OR IGNORE INTO teams (name) VALUES (?)', [data.teamName], function(err) {
           if (err) {
             throw err;
@@ -572,7 +811,7 @@ async function importData(data) {
 
           const teamId = this.lastID;
 
-          // 2. Grupları ekle
+          // 2. Add groups
           const groupPromises = data.groups.map(group => {
             return new Promise((resolveGroup, rejectGroup) => {
               db.run(
@@ -594,16 +833,16 @@ async function importData(data) {
 
           Promise.all(groupPromises)
             .then(groups => {
-              // Grup adı -> grup ID eşleştirmesi
+              // Group name -> group ID mapping
               const groupMap = groups.reduce((map, group) => {
                 map[group.name] = group.id;
                 return map;
               }, {});
 
-              // 3. Çalışanları ve becerilerini ekle
+              // 3. Add employees and skills
               const employeePromises = data.employees.map(employee => {
                 return new Promise((resolveEmployee, rejectEmployee) => {
-                  // Çalışanı ekle
+                  // Add employee
                   db.run(
                     'INSERT INTO employees (name, team_id) VALUES (?, ?)',
                     [employee.name, teamId],
@@ -615,18 +854,18 @@ async function importData(data) {
 
                       const employeeId = this.lastID;
 
-                      // Beceriler için tüm vaatler
+                      // All promises for skills
                       const skillPromises = employee.skills.map(skillData => {
                         return new Promise((resolveSkill, rejectSkill) => {
-                          // Beceri grubunu bul
+                          // Find skill group
                           const groupId = groupMap[skillData.group];
                           
                           if (!groupId) {
-                            resolveSkill(); // Grup bulunamadı, atla
+                            resolveSkill(); // Group not found, skip
                             return;
                           }
 
-                          // Beceriyi ekle veya var olanı bul
+                          // Add skill or find existing one
                           db.get(
                             'SELECT id FROM skills WHERE name = ? AND group_id = ?',
                             [skillData.skill, groupId],
@@ -637,12 +876,12 @@ async function importData(data) {
                               }
 
                               if (skill) {
-                                // Beceri zaten var, puanı ekle
+                                // Skill already exists, add score
                                 addEmployeeSkill(employeeId, skill.id, skillData.score)
                                   .then(resolveSkill)
                                   .catch(rejectSkill);
                               } else {
-                                // Yeni beceri ekle
+                                // Add new skill
                                 db.run(
                                   'INSERT INTO skills (name, group_id) VALUES (?, ?)',
                                   [skillData.skill, groupId],
@@ -654,7 +893,7 @@ async function importData(data) {
 
                                     const skillId = this.lastID;
                                     
-                                    // Çalışan-beceri ilişkisini ekle
+                                    // Add employee-skill relationship
                                     addEmployeeSkill(employeeId, skillId, skillData.score)
                                       .then(resolveSkill)
                                       .catch(rejectSkill);
@@ -702,7 +941,7 @@ async function importData(data) {
   });
 }
 
-// Çalışan beceri ekle yardımcı fonksiyonu
+// Employee skill add helper function
 function addEmployeeSkill(employeeId, skillId, score) {
   return new Promise((resolve, reject) => {
     db.run(
@@ -719,7 +958,7 @@ function addEmployeeSkill(employeeId, skillId, score) {
   });
 }
 
-// Process kapanma olaylarını yakala
+// Process shutdown events
 process.on('SIGTERM', () => {
   console.log('SIGTERM signal received: closing HTTP server');
   closeServer();
@@ -730,7 +969,7 @@ process.on('SIGINT', () => {
   closeServer();
 });
 
-// Sunucuyu temiz bir şekilde kapat
+// Close server cleanly
 function closeServer() {
   db.close(err => {
     if (err) {
@@ -739,7 +978,7 @@ function closeServer() {
       console.log('Database connection closed');
     }
     
-    // Sunucuyu kapat
+    // Close server
     server.close(() => {
       console.log('HTTP server closed');
       process.exit(0);
@@ -751,6 +990,6 @@ function closeServer() {
 const server = app.listen(PORT, HOST, () => {
   console.log(`Server running on http://${HOST}:${PORT}`);
   console.log(`API Key: ${API_KEY}`);
-  console.log(`API Dokümantasyonu (lokal): http://localhost:${PORT}/api-docs`);
-  console.log(`API Dokümantasyonu (ağ): http://<sunucu-ip>:${PORT}/api-docs`);
+  console.log(`API Documentation (local): http://localhost:${PORT}/api-docs`);
+  console.log(`API Documentation (network): http://<server-ip>:${PORT}/api-docs`);
 }); 
