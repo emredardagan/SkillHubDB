@@ -17,7 +17,8 @@ function createTables(db) {
   // Teams table
   db.run(`CREATE TABLE IF NOT EXISTS teams (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
-    name TEXT NOT NULL UNIQUE
+    name TEXT NOT NULL UNIQUE,
+    exportDate TEXT
   )`, (err) => {
     if (err) {
       console.error('Error creating teams table:', err.message);

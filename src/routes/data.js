@@ -246,4 +246,41 @@ router.post('/reset-database', (req, res) => {
   }
 });
 
+/**
+ * @swagger
+ * /api/update-schema:
+ *   post:
+ *     summary: Update database schema to add exportDate column
+ *     tags: [Data]
+ *     security:
+ *       - ApiKeyAuth: []
+ *     responses:
+ *       200:
+ *         description: Database schema updated successfully
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 message:
+ *                   type: string
+ *       401:
+ *         description: Unauthorized access
+ *       500:
+ *         description: Server error
+ */
+router.post('/update-schema', (req, res) => {
+  db.run('ALTER TABLE teams ADD COLUMN exportDate TEXT', (err) => {
+    if (err) {
+      // If the error is that the column already exists, that's fine
+      if (err.message.includes('duplicate column name')) {
+        return res.json({ message: 'Schema already updated. exportDate column already exists.' });
+      }
+      return res.status(500).json({ error: err.message });
+    }
+    
+    res.json({ message: 'Database schema updated successfully. Added exportDate column to teams table.' });
+  });
+});
+
 module.exports = router; 

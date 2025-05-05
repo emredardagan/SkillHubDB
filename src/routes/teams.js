@@ -29,6 +29,10 @@ const { db } = require('../config/db');
  *                   type: array
  *                   items:
  *                     $ref: '#/components/schemas/Team'
+ *                 exportDate:
+ *                   type: string
+ *                   format: date-time
+ *                   description: Date when the data was exported
  *       401:
  *         description: Unauthorized access
  *       500:
@@ -46,6 +50,8 @@ router.get('/', (req, res) => {
       if (err) {
         return res.status(500).json({ error: err.message });
       }
+      
+      // Send just the teams array - exportDate is already part of each team object
       res.json({ teams });
     });
   });
@@ -78,6 +84,10 @@ router.get('/', (req, res) => {
  *                   type: array
  *                   items:
  *                     $ref: '#/components/schemas/Employee'
+ *                 exportDate:
+ *                   type: string
+ *                   format: date-time
+ *                   description: Date when the data was exported
  *       401:
  *         description: Unauthorized access
  *       500:
@@ -86,11 +96,30 @@ router.get('/', (req, res) => {
 router.get('/:teamId/employees', (req, res) => {
   const { teamId } = req.params;
   
-  db.all('SELECT * FROM employees WHERE team_id = ?', [teamId], (err, employees) => {
+  // First get the team to access its exportDate
+  db.get('SELECT * FROM teams WHERE id = ?', [teamId], (err, team) => {
     if (err) {
       return res.status(500).json({ error: err.message });
     }
-    res.json({ employees });
+    
+    if (!team) {
+      return res.status(404).json({ error: 'Team not found' });
+    }
+    
+    // Get the team's employees
+    db.all('SELECT * FROM employees WHERE team_id = ?', [teamId], (err, employees) => {
+      if (err) {
+        return res.status(500).json({ error: err.message });
+      }
+      
+      // Use the team's exportDate or current date if not available
+      const exportDate = team.exportDate || new Date().toISOString();
+      
+      res.json({ 
+        employees,
+        exportDate
+      });
+    });
   });
 });
 

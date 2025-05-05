@@ -194,10 +194,23 @@ async function importData(data) {
           // If team exists, use its ID
           if (teamExists) {
             teamId = team.id;
-            processTeamData();
+            // Update the exportDate if it exists in the data
+            if (data.exportDate) {
+              db.run('UPDATE teams SET exportDate = ? WHERE id = ?', [data.exportDate, teamId], (err) => {
+                if (err) {
+                  db.run('ROLLBACK');
+                  reject(err);
+                  return;
+                }
+                processTeamData();
+              });
+            } else {
+              processTeamData();
+            }
           } else {
             // Create a new team
-            db.run('INSERT INTO teams (name) VALUES (?)', [data.teamName], function(err) {
+            const exportDate = data.exportDate || null;
+            db.run('INSERT INTO teams (name, exportDate) VALUES (?, ?)', [data.teamName, exportDate], function(err) {
               if (err) {
                 db.run('ROLLBACK');
                 reject(err);
