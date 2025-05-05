@@ -1,0 +1,96 @@
+const express = require('express');
+const cors = require('cors');
+const path = require('path');
+const { PORT, HOST } = require('./config/config');
+const { db } = require('./config/db');
+const { swaggerDocs } = require('./swagger/swagger');
+const { apiKeyMiddleware } = require('./middlewares/auth');
+
+// Import routes
+const teamsRoutes = require('./routes/teams');
+const employeesRoutes = require('./routes/employees');
+const dataRoutes = require('./routes/data');
+
+// Initialize app
+const app = express();
+
+// Middleware
+// CORS Cache Control
+app.use((req, res, next) => {
+  // Allow all domains
+  res.header('Access-Control-Allow-Origin', '*');
+  res.header('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS, PATCH');
+  res.header('Access-Control-Allow-Headers', 'Origin, X-Requested-With, Content-Type, Accept, x-api-key, Authorization');
+  
+  // Disable browser cache
+  res.header('Cache-Control', 'no-store, no-cache, must-revalidate');
+  res.header('Pragma', 'no-cache');
+  res.header('Expires', '0');
+  
+  // Respond quickly for OPTIONS requests
+  if (req.method === 'OPTIONS') {
+    return res.status(204).send('');
+  }
+  
+  next();
+});
+
+app.use(cors({
+  origin: '*', // Allow all sources
+  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS', 'PATCH'],
+  allowedHeaders: ['Content-Type', 'x-api-key', 'Authorization', 'Origin', 'Accept', 'X-Requested-With'],
+  credentials: false,
+  preflightContinue: false,
+  optionsSuccessStatus: 204,
+  maxAge: 86400 // CORS cache duration (24 hours)
+}));
+
+app.use(express.json());
+
+// Setup Swagger
+swaggerDocs(app);
+
+// API route protection
+app.use('/api', apiKeyMiddleware);
+
+// Routes
+app.use('/api/teams', teamsRoutes);
+app.use('/api/employees', employeesRoutes);
+app.use('/api', dataRoutes);
+
+// Process shutdown events
+process.on('SIGTERM', () => {
+  console.log('SIGTERM signal received: closing HTTP server');
+  closeServer();
+});
+
+process.on('SIGINT', () => {
+  console.log('SIGINT signal received: closing HTTP server');
+  closeServer();
+});
+
+// Close server cleanly
+function closeServer() {
+  db.close(err => {
+    if (err) {
+      console.error('Error closing database:', err.message);
+    } else {
+      console.log('Database connection closed');
+    }
+    
+    // Close server
+    server.close(() => {
+      console.log('HTTP server closed');
+      process.exit(0);
+    });
+  });
+}
+
+// Start the server
+const server = app.listen(PORT, HOST, () => {
+  console.log(`Server running on http://${HOST}:${PORT}`);
+  console.log(`API Documentation (local): http://localhost:${PORT}/api-docs`);
+  console.log(`API Documentation (network): http://<server-ip>:${PORT}/api-docs`);
+});
+
+module.exports = app; 

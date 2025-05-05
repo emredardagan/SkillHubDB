@@ -1,122 +1,174 @@
-SkillHubDB
-SkillHubDB is a centralized SQLite database powering Growth Skill Pro and Skill Spark, designed to manage skill assessments for managers and employees. Built with Node.js, it securely stores and integrates ratings to support skill development and progress tracking.
-Table of Contents
+# SkillHubDB
 
-Overview
-Features
-Tech Stack
-Installation
-Usage
-Database Schema
-Contributing
-License
+SkillHubDB is a central SQLite database and API server for Skill Spark and Growth Skill Pro applications. The application is designed for team and employee skill management.
 
-Overview
-SkillHubDB serves as the backbone for Growth Skill Pro (a skill development platform) and Skill Spark (a self-assessment tool). It enables:
+## Table of Contents
 
-Managers to securely record employee skill ratings.
-Employees to submit self-assessments without accessing manager ratings.
-Seamless integration of both datasets for progress analysis.
+- [Overview](#overview)
+- [Features](#features)
+- [Tech Stack](#tech-stack)
+- [Installation](#installation)
+- [Project Structure](#project-structure)
+- [API Documentation](#api-documentation)
+- [Database Schema](#database-schema)
+- [License](#license)
 
-The database is lightweight, secure, and optimized for small to medium-scale skill management systems.
-Features
+## Overview
 
-Secure Data Separation: Manager and employee ratings are stored in distinct tables to ensure privacy.
-Efficient Integration: Combines manager and self-assessments for comprehensive skill insights.
-Lightweight: Uses SQLite for easy setup and minimal resource usage.
-Node.js Backend: RESTful API endpoints for seamless data management.
-Scalable Design: Ready for future enhancements like authentication or additional metrics.
+SkillHubDB provides a central database for team and employee-based skill management. It is developed with a modular architecture, accepting data in JSON format and storing it in an SQLite database.
 
-Tech Stack
+## Features
 
-Backend: Node.js with Express
-Database: SQLite
-Dependencies: sqlite3, express
+- **Modular Structure**: Modular architecture for easy maintenance and development
+- **RESTful API**: Comprehensive API documented with Swagger
+- **Real-time Data Management**: Easily manage teams and employee skills
+- **Secure API Access**: Endpoints protected with API keys
+- **Database Management**: Easy data management with Reset and Save APIs
 
-Installation
-Follow these steps to set up SkillHubDB locally:
+## Tech Stack
 
-Clone the repository:
-git clone https://github.com/your-username/SkillHubDB.git
+- **Backend**: Node.js and Express
+- **Database**: SQLite
+- **Documentation**: Swagger (OpenAPI 3.0)
+- **Package Manager**: npm
+
+## Installation
+
+Follow these steps to set up the project in your local environment:
+
+1. Clone the repository:
+
+```bash
+git clone https://github.com/emredardagan/SkillHubDB.git
 cd SkillHubDB
+```
 
+2. Install dependencies:
 
-Install dependencies:
+```bash
 npm install
+```
 
+3. Start the server:
 
-Initialize the database:
+```bash
+npm run dev
+```
 
-The SQLite database (database.db) is automatically created when you run the server.
-Tables (manager_ratings and self_ratings) are set up on startup.
+4. Browse the API documentation in your browser:
 
+```
+http://localhost:4005/api-docs
+```
 
-Run the server:
-node server.js
+## Project Structure
 
-The server will start at http://localhost:4005.
+The project has a modular structure:
 
+```
+SkillHubDB/
+├── src/                    # Source code
+│   ├── config/             # Configuration files
+│   │   ├── config.js       # General settings (PORT, HOST, API_KEY)
+│   │   └── db.js           # Database connection and table creation
+│   ├── middlewares/        # Middlewares
+│   │   └── auth.js         # API key validation
+│   ├── models/             # Model definitions
+│   │   └── schemas.js      # Swagger schemas
+│   ├── routes/             # API routes
+│   │   ├── teams.js        # Team endpoints
+│   │   ├── employees.js    # Employee endpoints
+│   │   └── data.js         # Data management endpoints
+│   ├── swagger/            # Swagger configuration
+│   │   └── swagger.js      # Swagger settings
+│   ├── utils/              # Helper functions
+│   │   └── dataHelpers.js  # Data processing helpers
+│   └── app.js              # Main application file
+├── database.db             # SQLite database
+├── data.json               # Sample data file
+├── index.js                # Entry point for backward compatibility
+└── package.json            # Project information and dependencies
+```
 
-Usage
-SkillHubDB provides RESTful API endpoints to interact with the database:
+## API Documentation
 
-Save manager ratings (Growth Skill Pro):
-curl -X POST http://localhost:4005/api/manager-ratings \
--H "Content-Type: application/json" \
--H "x-api-key: YOUR_SECRET_KEY" \
--d '{"employee_id":"123","name":"John","communication":8,"leadership":7}'
+All APIs are documented with Swagger and accessible via the `/api-docs` endpoint. Main endpoints:
 
+### Teams
 
-Save employee self-ratings (Skill Spark):
-curl -X POST http://localhost:4005/api/self-ratings \
--H "Content-Type: application/json" \
--d '{"employee_id":"123","name":"John","communication":9,"leadership":6}'
+- `GET /api/teams` - Lists all teams
+- `GET /api/teams/{teamId}/employees` - Lists all employees of a team
 
+### Employees
 
-Retrieve combined ratings (manager-only):
-curl http://localhost:4005/api/combined-ratings/123 \
--H "x-api-key: YOUR_SECRET_KEY"
+- `GET /api/employees/{employeeId}/skills` - Lists all skills of an employee
 
+### Data Management
 
-Frontend:
+- `POST /api/save` - Saves team data (updates if the team already exists)
+- `POST /api/reset` - Resets the database and imports all data from data.json
+- `POST /api/reset-database` - Completely resets the database, does not load data
 
-Place the Skill Spark HTML form (public/index.html) in the public folder to serve the self-assessment interface.
-Access it at http://localhost:4005/index.html.
+## Database Schema
 
+SkillHubDB uses an SQLite database with the following tables:
 
+### Teams
 
-Database Schema
-SkillHubDB uses two main tables:
+```sql
+CREATE TABLE teams (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL UNIQUE
+)
+```
 
-manager_ratings:
-CREATE TABLE manager_ratings (
-    employee_id TEXT PRIMARY KEY,
-    name TEXT,
-    communication INTEGER,
-    leadership INTEGER
-);
+### Employees
 
+```sql
+CREATE TABLE employees (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL,
+  team_id INTEGER,
+  FOREIGN KEY (team_id) REFERENCES teams (id) ON DELETE CASCADE
+)
+```
 
-self_ratings:
-CREATE TABLE self_ratings (
-    employee_id TEXT PRIMARY KEY,
-    name TEXT,
-    communication INTEGER,
-    leadership INTEGER
-);
+### Skill Groups
 
+```sql
+CREATE TABLE skill_groups (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL,
+  short_name TEXT NOT NULL,
+  has_average BOOLEAN NOT NULL DEFAULT 0
+)
+```
 
+### Skills
 
-The employee_id ensures unique entries and links manager and employee data for combined analysis.
-Contributing
-Contributions are welcome! To contribute:
+```sql
+CREATE TABLE skills (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL,
+  group_id INTEGER,
+  FOREIGN KEY (group_id) REFERENCES skill_groups (id) ON DELETE SET NULL
+)
+```
 
-Fork the repository.
-Create a new branch (git checkout -b feature/your-feature).
-Commit your changes (git commit -m "Add your feature").
-Push to the branch (git push origin feature/your-feature).
-Open a Pull Request.
+### Employee Skills
 
-Please ensure your code follows the project's coding standards and includes tests where applicable.
-License
-This project is licensed under the MIT License. See the LICENSE file for details.
+```sql
+CREATE TABLE employee_skills (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  employee_id INTEGER NOT NULL,
+  skill_id INTEGER NOT NULL,
+  score INTEGER NOT NULL,
+  FOREIGN KEY (employee_id) REFERENCES employees (id) ON DELETE CASCADE,
+  FOREIGN KEY (skill_id) REFERENCES skills (id) ON DELETE CASCADE,
+  UNIQUE(employee_id, skill_id)
+)
+```
+
+## License
+
+This project is licensed under the MIT License. See the `LICENSE` file for more information.

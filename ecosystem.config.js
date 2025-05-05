@@ -2,7 +2,7 @@ module.exports = {
   apps: [
     {
       name: 'skillhubdb',
-      script: 'server.js',
+      script: 'src/app.js',
       instances: 1,
       autorestart: true,
       watch: false,

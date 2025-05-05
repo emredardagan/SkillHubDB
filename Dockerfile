@@ -13,7 +13,8 @@ RUN npm install
 COPY . .
 
 # Expose application port
-EXPOSE 4005
+# EXPOSE 4005
+USER node
 
 # Start the application
-CMD ["node", "server.js"] 
+CMD ["node", "src/app.js"] 
