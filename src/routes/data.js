@@ -283,4 +283,179 @@ router.post('/update-schema', (req, res) => {
   });
 });
 
+/**
+ * @swagger
+ * /api/teamData/{teamId}:
+ *   get:
+ *     summary: Get team data by team ID
+ *     tags: [Data]
+ *     security:
+ *       - ApiKeyAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: teamId
+ *         schema:
+ *           type: integer
+ *         required: true
+ *         description: Team ID
+ *     responses:
+ *       200:
+ *         description: Team data
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ImportData'
+ *       404:
+ *         description: Team not found
+ *       401:
+ *         description: Unauthorized access
+ *       500:
+ *         description: Server error
+ */
+router.get('/teamData/:teamId', (req, res) => {
+  const { teamId } = req.params;
+  
+  // Get team data
+  db.get('SELECT id, name as teamName, exportDate FROM teams WHERE id = ?', [teamId], (err, team) => {
+    if (err) {
+      return res.status(500).json({ error: err.message });
+    }
+    
+    if (!team) {
+      return res.status(404).json({ error: 'Team not found' });
+    }
+    
+    // Get skill groups for the team
+    db.all(`
+      SELECT DISTINCT sg.id, sg.name, sg.short_name as shortName, sg.has_average as hasAverage, s.name as skill
+      FROM skill_groups sg
+      JOIN skills s ON s.group_id = sg.id
+      JOIN employee_skills es ON es.skill_id = s.id
+      JOIN employees e ON e.id = es.employee_id
+      WHERE e.team_id = ?
+    `, [teamId], (err, groupsWithSkills) => {
+      if (err) {
+        return res.status(500).json({ error: err.message });
+      }
+      
+      // Process groups and skills
+      const groups = [];
+      const groupMap = {};
+      
+      groupsWithSkills.forEach(item => {
+        if (!groupMap[item.name]) {
+          groupMap[item.name] = {
+            name: item.name,
+            shortName: item.shortName,
+            hasAverage: item.hasAverage === 1,
+            skills: []
+          };
+          groups.push(groupMap[item.name]);
+        }
+        
+        if (!groupMap[item.name].skills.includes(item.skill)) {
+          groupMap[item.name].skills.push(item.skill);
+        }
+      });
+      
+      // Get employees with skills
+      db.all(`
+        SELECT 
+          e.id, 
+          e.name as employee, 
+          AVG(es.score) as overallAverage,
+          s.name as skill,
+          s.group_id,
+          sg.name as groupName,
+          es.score
+        FROM 
+          employees e
+        JOIN 
+          employee_skills es ON e.id = es.employee_id
+        JOIN 
+          skills s ON es.skill_id = s.id
+        JOIN 
+          skill_groups sg ON s.group_id = sg.id
+        WHERE 
+          e.team_id = ?
+        GROUP BY 
+          e.id, s.id
+      `, [teamId], (err, employeeData) => {
+        if (err) {
+          return res.status(500).json({ error: err.message });
+        }
+        
+        // Process employees
+        const employees = [];
+        const employeeMap = {};
+        
+        employeeData.forEach(item => {
+          if (!employeeMap[item.employee]) {
+            employeeMap[item.employee] = {
+              employee: item.employee,
+              overallAverage: 0, // Will calculate later
+              groupAverages: [],
+              skills: []
+            };
+            employees.push(employeeMap[item.employee]);
+          }
+          
+          // Add skill to employee
+          let rating = 'Novice';
+          if (item.score >= 9) rating = 'Excellent';
+          else if (item.score >= 7) rating = 'Advanced';
+          else if (item.score >= 5) rating = 'Skilled';
+          else if (item.score >= 3) rating = 'Intermediate';
+          else if (item.score >= 1) rating = 'Beginner';
+          
+          employeeMap[item.employee].skills.push({
+            skill: item.skill,
+            score: item.score,
+            rating: rating,
+            group: item.groupName
+          });
+        });
+        
+        // Calculate overall averages and group averages
+        employees.forEach(emp => {
+          const totalScore = emp.skills.reduce((sum, skill) => sum + skill.score, 0);
+          emp.overallAverage = Math.round(totalScore / emp.skills.length);
+          
+          // Calculate group averages
+          const groupScores = {};
+          const groupCounts = {};
+          
+          emp.skills.forEach(skill => {
+            if (!groupScores[skill.group]) {
+              groupScores[skill.group] = 0;
+              groupCounts[skill.group] = 0;
+            }
+            
+            groupScores[skill.group] += skill.score;
+            groupCounts[skill.group]++;
+          });
+          
+          // Add group averages to employee
+          Object.keys(groupScores).forEach(group => {
+            emp.groupAverages.push({
+              groupName: group,
+              average: Math.round(groupScores[group] / groupCounts[group])
+            });
+          });
+        });
+        
+        // Create response object in the same format as data.json
+        const result = {
+          teamName: team.teamName,
+          groups: groups,
+          employees: employees,
+          exportDate: team.exportDate
+        };
+        
+        res.json(result);
+      });
+    });
+  });
+});
+
 module.exports = router; 
