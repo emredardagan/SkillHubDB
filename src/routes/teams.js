@@ -11,6 +11,28 @@ const { db } = require('../config/db');
 
 /**
  * @swagger
+ * components:
+ *   schemas:
+ *     Team:
+ *       type: object
+ *       properties:
+ *         id:
+ *           type: integer
+ *           description: Team ID
+ *         name:
+ *           type: string
+ *           description: Team name
+ *         description:
+ *           type: string
+ *           description: Team description
+ *         exportDate:
+ *           type: string
+ *           format: date-time
+ *           description: Date when the team data was exported
+ */
+
+/**
+ * @swagger
  * /api/teams:
  *   get:
  *     summary: Lists all teams
@@ -29,10 +51,12 @@ const { db } = require('../config/db');
  *                   type: array
  *                   items:
  *                     $ref: '#/components/schemas/Team'
- *                 exportDate:
- *                   type: string
- *                   format: date-time
- *                   description: Date when the data was exported
+ *             example:
+ *               teams:
+ *                 - id: 1
+ *                   name: "Engineering Team"
+ *                   description: "Software development team"
+ *                   exportDate: "2024-03-20T10:00:00Z"
  *       401:
  *         description: Unauthorized access
  *       500:
@@ -46,12 +70,11 @@ router.get('/', (req, res) => {
     }
     
     // Teams exist, query them
-    db.all('SELECT * FROM teams', (err, teams) => {
+    db.all('SELECT id, name, description, exportDate FROM teams', (err, teams) => {
       if (err) {
         return res.status(500).json({ error: err.message });
       }
       
-      // Send just the teams array - exportDate is already part of each team object
       res.json({ teams });
     });
   });
@@ -72,6 +95,7 @@ router.get('/', (req, res) => {
  *           type: integer
  *         required: true
  *         description: Team ID
+ *         example: 1
  *     responses:
  *       200:
  *         description: List of employees
@@ -88,8 +112,18 @@ router.get('/', (req, res) => {
  *                   type: string
  *                   format: date-time
  *                   description: Date when the data was exported
+ *             example:
+ *               employees:
+ *                 - id: 1
+ *                   name: "John Doe"
+ *                   teamId: 1
+ *                   email: "john.doe@example.com"
+ *                   position: "Software Engineer"
+ *               exportDate: "2024-03-20T10:00:00Z"
  *       401:
  *         description: Unauthorized access
+ *       404:
+ *         description: Team not found
  *       500:
  *         description: Server error
  */
@@ -107,7 +141,17 @@ router.get('/:teamId/employees', (req, res) => {
     }
     
     // Get the team's employees
-    db.all('SELECT * FROM employees WHERE team_id = ?', [teamId], (err, employees) => {
+    db.all(`
+      SELECT 
+        id, 
+        name, 
+        team_id as teamId, 
+        IFNULL(email, '') as email, 
+        IFNULL(position, '') as position,
+        password
+      FROM employees 
+      WHERE team_id = ?
+    `, [teamId], (err, employees) => {
       if (err) {
         return res.status(500).json({ error: err.message });
       }

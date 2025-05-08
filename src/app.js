@@ -55,7 +55,7 @@ app.use('/api', apiKeyMiddleware);
 
 // Routes
 app.use('/api/teams', teamsRoutes);
-app.use('/api/employees', employeesRoutes);
+app.use('/api/employee', employeesRoutes);
 app.use('/api', dataRoutes);
 
 // Process shutdown events

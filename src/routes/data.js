@@ -12,6 +12,89 @@ const { importData, getJsonData } = require('../utils/dataHelpers');
 
 /**
  * @swagger
+ * components:
+ *   schemas:
+ *     ImportData:
+ *       type: object
+ *       required:
+ *         - teamName
+ *         - employees
+ *         - groups
+ *       properties:
+ *         teamName:
+ *           type: string
+ *           description: Name of the team
+ *         teamDescription:
+ *           type: string
+ *           description: Description of the team
+ *         exportDate:
+ *           type: string
+ *           format: date-time
+ *           description: Date when the data was exported
+ *         employees:
+ *           type: array
+ *           items:
+ *             type: object
+ *             required:
+ *               - name
+ *               - email
+ *             properties:
+ *               name:
+ *                 type: string
+ *                 description: Name of the employee
+ *               email:
+ *                 type: string
+ *                 description: Email of the employee
+ *               position:
+ *                 type: string
+ *                 description: Position of the employee
+ *               skills:
+ *                 type: array
+ *                 items:
+ *                   type: object
+ *                   required:
+ *                     - skillId
+ *                     - score
+ *                   properties:
+ *                     skillId:
+ *                       type: string
+ *                       description: ID of the skill
+ *                     score:
+ *                       type: number
+ *                       description: Score of the skill
+ *         groups:
+ *           type: array
+ *           items:
+ *             type: object
+ *             required:
+ *               - id
+ *               - name
+ *               - skills
+ *             properties:
+ *               id:
+ *                 type: string
+ *                 description: ID of the group
+ *               name:
+ *                 type: string
+ *                 description: Name of the group
+ *               skills:
+ *                 type: array
+ *                 items:
+ *                   type: object
+ *                   required:
+ *                     - id
+ *                     - name
+ *                   properties:
+ *                     id:
+ *                       type: string
+ *                       description: ID of the skill
+ *                     name:
+ *                       type: string
+ *                       description: Name of the skill
+ */
+
+/**
+ * @swagger
  * /api/save:
  *   post:
  *     summary: Save team data - updates existing team if it already exists
@@ -43,6 +126,12 @@ const { importData, getJsonData } = require('../utils/dataHelpers');
  *                 isUpdate:
  *                   type: boolean
  *                   description: True if the team was updated, false if it was created
+ *             example:
+ *               message: "Team data saved successfully"
+ *               teamName: "Engineering Team"
+ *               employeeCount: 5
+ *               groupCount: 3
+ *               isUpdate: false
  *       400:
  *         description: Invalid data format
  *       401:

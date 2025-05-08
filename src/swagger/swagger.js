@@ -1,6 +1,7 @@
 const swaggerJsdoc = require('swagger-jsdoc');
 const swaggerUi = require('swagger-ui-express');
 const { PORT } = require('../config/config');
+const path = require('path');
 
 // Swagger configuration
 const swaggerOptions = {
@@ -40,7 +41,11 @@ const swaggerOptions = {
       },
     ],
   },
-  apis: ['./src/routes/*.js', './src/models/*.js'], // Files containing API routes
+  apis: [
+    path.join(__dirname, '../routes/employees.js'),
+    path.join(__dirname, '../routes/teams.js'),
+    path.join(__dirname, '../routes/data.js')
+  ],
 };
 
 const swaggerSpec = swaggerJsdoc(swaggerOptions);
