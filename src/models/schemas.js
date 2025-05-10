@@ -127,6 +127,9 @@
  *               position:
  *                 type: string
  *                 description: Employee Position
+ *               password:
+ *                 type: string
+ *                 description: Unique UUID password for the employee
  *               skills:
  *                 type: array
  *                 items:
@@ -136,7 +139,7 @@
  *                     - score
  *                   properties:
  *                     skillId:
- *                       type: string
+ *                       type: integer
  *                       description: Skill ID
  *                     score:
  *                       type: number
@@ -152,7 +155,7 @@
  *               - skills
  *             properties:
  *               id:
- *                 type: string
+ *                 type: integer
  *                 description: Group ID
  *               name:
  *                 type: string
@@ -166,7 +169,7 @@
  *                     - name
  *                   properties:
  *                     id:
- *                       type: string
+ *                       type: integer
  *                       description: Skill ID
  *                     name:
  *                       type: string

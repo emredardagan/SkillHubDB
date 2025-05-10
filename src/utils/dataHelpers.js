@@ -1,5 +1,6 @@
 const fs = require('fs');
 const { db } = require('../config/db');
+const { v4: uuidv4 } = require('uuid');
 
 // Employee skill add helper function
 function addEmployeeSkill(employeeId, skillId, score) {
@@ -15,6 +16,37 @@ function addEmployeeSkill(employeeId, skillId, score) {
         }
       }
     );
+  });
+}
+
+// Add skill helper function
+function addSkill(skillId, skillName, groupId) {
+  return new Promise((resolve, reject) => {
+    // First check if skill exists
+    db.get('SELECT id FROM skills WHERE id = ?', [skillId], (err, skill) => {
+      if (err) {
+        reject(err);
+        return;
+      }
+
+      if (skill) {
+        // Skill already exists, return its ID
+        resolve(skill.id);
+      } else {
+        // Insert new skill
+        db.run(
+          'INSERT INTO skills (id, name, group_id) VALUES (?, ?, ?)',
+          [skillId, skillName, groupId],
+          function(err) {
+            if (err) {
+              reject(err);
+            } else {
+              resolve(this.lastID);
+            }
+          }
+        );
+      }
+    });
   });
 }
 
@@ -71,18 +103,36 @@ async function importData(data) {
             // 2. Add groups
             const groupPromises = data.groups.map(group => {
               return new Promise((resolveGroup, rejectGroup) => {
+                // Parse group id to integer
+                const groupId = parseInt(group.id);
+                
+                if (isNaN(groupId)) {
+                  rejectGroup(new Error('Invalid group id: must be a number'));
+                  return;
+                }
+
                 db.run(
-                  'INSERT OR IGNORE INTO skill_groups (name, short_name, has_average) VALUES (?, ?, ?)',
-                  [group.name, group.shortName, group.hasAverage ? 1 : 0],
+                  'INSERT OR IGNORE INTO skill_groups (id, name, short_name, has_average) VALUES (?, ?, ?, ?)',
+                  [groupId, group.name, group.shortName, group.hasAverage ? 1 : 0],
                   function(err) {
                     if (err) {
                       rejectGroup(err);
                       return;
                     }
-                    resolveGroup({ 
-                      id: this.lastID,
-                      name: group.name 
+
+                    // Add skills for this group
+                    const skillPromises = group.skills.map(skill => {
+                      return addSkill(skill.id, skill.name, groupId);
                     });
+
+                    Promise.all(skillPromises)
+                      .then(() => {
+                        resolveGroup({ 
+                          id: groupId,
+                          name: group.name 
+                        });
+                      })
+                      .catch(rejectGroup);
                   }
                 );
               });
@@ -101,8 +151,8 @@ async function importData(data) {
                   return new Promise((resolveEmployee, rejectEmployee) => {
                     // Add employee
                     db.run(
-                      'INSERT INTO employees (name, team_id, email, position) VALUES (?, ?, ?, ?)',
-                      [employee.name, teamId, employee.email, employee.position],
+                      'INSERT INTO employees (id, name, team_id, email, position, password) VALUES (?, ?, ?, ?, ?, ?)',
+                      [employee.id, employee.name, teamId, employee.email, employee.position, uuidv4()],
                       function(err) {
                         if (err) {
                           rejectEmployee(err);
@@ -114,51 +164,18 @@ async function importData(data) {
                         // All promises for skills
                         const skillPromises = employee.skills.map(skillData => {
                           return new Promise((resolveSkill, rejectSkill) => {
-                            // Use group_id directly instead of mapping from name
-                            const groupId = skillData.group_id || groupMap[skillData.group];
+                            // Parse skillId to integer
+                            const skillId = parseInt(skillData.skillId);
                             
-                            if (!groupId) {
-                              resolveSkill(); // Group not found, skip
+                            if (isNaN(skillId)) {
+                              rejectSkill(new Error('Invalid skillId: must be a number'));
                               return;
                             }
 
-                            // Add skill or find existing one
-                            db.get(
-                              'SELECT id FROM skills WHERE name = ? AND group_id = ?',
-                              [skillData.skill, groupId],
-                              (err, skill) => {
-                                if (err) {
-                                  rejectSkill(err);
-                                  return;
-                                }
-
-                                if (skill) {
-                                  // Skill already exists, add score
-                                  addEmployeeSkill(employeeId, skill.id, skillData.score)
-                                    .then(resolveSkill)
-                                    .catch(rejectSkill);
-                                } else {
-                                  // Add new skill
-                                  db.run(
-                                    'INSERT INTO skills (name, group_id) VALUES (?, ?)',
-                                    [skillData.skill, groupId],
-                                    function(err) {
-                                      if (err) {
-                                        rejectSkill(err);
-                                        return;
-                                      }
-
-                                      const skillId = this.lastID;
-                                      
-                                      // Add employee-skill relationship
-                                      addEmployeeSkill(employeeId, skillId, skillData.score)
-                                        .then(resolveSkill)
-                                        .catch(rejectSkill);
-                                    }
-                                  );
-                                }
-                              }
-                            );
+                            // Add employee-skill relationship
+                            addEmployeeSkill(employeeId, skillId, skillData.score)
+                              .then(resolveSkill)
+                              .catch(rejectSkill);
                           });
                         });
 
