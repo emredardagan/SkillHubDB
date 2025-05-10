@@ -101,8 +101,8 @@ async function importData(data) {
                   return new Promise((resolveEmployee, rejectEmployee) => {
                     // Add employee
                     db.run(
-                      'INSERT INTO employees (name, team_id) VALUES (?, ?)',
-                      [employee.employee, teamId],
+                      'INSERT INTO employees (name, team_id, email, position) VALUES (?, ?, ?, ?)',
+                      [employee.name, teamId, employee.email, employee.position],
                       function(err) {
                         if (err) {
                           rejectEmployee(err);

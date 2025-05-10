@@ -101,36 +101,74 @@
  *         teamName:
  *           type: string
  *           description: Team Name
+ *         teamDescription:
+ *           type: string
+ *           description: Team Description
+ *         exportDate:
+ *           type: string
+ *           format: date-time
+ *           description: Export Date
  *         employees:
  *           type: array
  *           description: Employees List
  *           items:
  *             type: object
+ *             required:
+ *               - name
+ *               - email
+ *               - position
  *             properties:
  *               name:
  *                 type: string
+ *                 description: Employee Name
+ *               email:
+ *                 type: string
+ *                 description: Employee Email
+ *               position:
+ *                 type: string
+ *                 description: Employee Position
  *               skills:
  *                 type: array
  *                 items:
  *                   type: object
+ *                   required:
+ *                     - skillId
+ *                     - score
  *                   properties:
- *                     skill:
+ *                     skillId:
  *                       type: string
+ *                       description: Skill ID
  *                     score:
- *                       type: integer
- *                     group_id:
- *                       type: integer
- *                       description: Group ID
+ *                       type: number
+ *                       description: Skill Score
  *         groups:
  *           type: array
  *           description: Skill Groups
  *           items:
  *             type: object
+ *             required:
+ *               - id
+ *               - name
+ *               - skills
  *             properties:
+ *               id:
+ *                 type: string
+ *                 description: Group ID
  *               name:
  *                 type: string
- *               shortName:
- *                 type: string
- *               hasAverage:
- *                 type: boolean
+ *                 description: Group Name
+ *               skills:
+ *                 type: array
+ *                 items:
+ *                   type: object
+ *                   required:
+ *                     - id
+ *                     - name
+ *                   properties:
+ *                     id:
+ *                       type: string
+ *                       description: Skill ID
+ *                     name:
+ *                       type: string
+ *                       description: Skill Name
  */ 
