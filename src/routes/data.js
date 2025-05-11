@@ -62,6 +62,9 @@ const { importData, getJsonData } = require('../utils/dataHelpers');
  *                     score:
  *                       type: number
  *                       description: Score of the skill
+ *                     selfScore:
+ *                       type: number
+ *                       description: Employee self-assessment score of the skill
  *         groups:
  *           type: array
  *           items:
@@ -268,6 +271,7 @@ router.post('/reset', (req, res) => {
       });
     });
   } catch (err) {
+    db.run('ROLLBACK');
     res.status(500).json({ error: err.message });
   }
 });
@@ -331,6 +335,7 @@ router.post('/reset-database', (req, res) => {
       });
     });
   } catch (err) {
+    db.run('ROLLBACK');
     res.status(500).json({ error: err.message });
   }
 });
@@ -456,7 +461,8 @@ router.get('/teamData/:teamId', (req, res) => {
           s.name as skill,
           s.group_id,
           sg.name as groupName,
-          es.score
+          es.score,
+          es.selfScore
         FROM 
           employees e
         JOIN 
@@ -500,6 +506,7 @@ router.get('/teamData/:teamId', (req, res) => {
           employeeMap[item.employee].skills.push({
             skill: item.skill,
             score: item.score,
+            selfScore: item.selfScore,
             rating: rating,
             group: item.groupName
           });

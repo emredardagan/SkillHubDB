@@ -87,10 +87,14 @@
  *         score:
  *           type: integer
  *           description: Skill Score (1-5)
+ *         selfScore:
+ *           type: integer
+ *           description: Employee Self-Assessment Score (1-5)
  *       example:
  *         skill_id: 1
  *         group_id: 1
  *         score: 4
+ *         selfScore: 3
  *     ImportData:
  *       type: object
  *       required:
@@ -144,6 +148,9 @@
  *                     score:
  *                       type: number
  *                       description: Skill Score
+ *                     selfScore:
+ *                       type: number
+ *                       description: Employee Self-Assessment Score
  *         groups:
  *           type: array
  *           description: Skill Groups

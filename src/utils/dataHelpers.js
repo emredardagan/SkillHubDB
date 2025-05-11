@@ -3,11 +3,11 @@ const { db } = require('../config/db');
 const { v4: uuidv4 } = require('uuid');
 
 // Employee skill add helper function
-function addEmployeeSkill(employeeId, skillId, score) {
+function addEmployeeSkill(employeeId, skillId, score, selfScore) {
   return new Promise((resolve, reject) => {
     db.run(
-      'INSERT OR REPLACE INTO employee_skills (employee_id, skill_id, score) VALUES (?, ?, ?)',
-      [employeeId, skillId, score],
+      'INSERT OR REPLACE INTO employee_skills (employee_id, skill_id, score, selfScore) VALUES (?, ?, ?, ?)',
+      [employeeId, skillId, score, selfScore],
       err => {
         if (err) {
           reject(err);
@@ -173,7 +173,7 @@ async function importData(data) {
                             }
 
                             // Add employee-skill relationship
-                            addEmployeeSkill(employeeId, skillId, skillData.score)
+                            addEmployeeSkill(employeeId, skillId, skillData.score, skillData.selfScore)
                               .then(resolveSkill)
                               .catch(rejectSkill);
                           });
