@@ -3,35 +3,6 @@ const router = express.Router();
 const { db } = require('../config/db');
 const { v4: uuidv4 } = require('uuid');
 
-// Add password column to employees table if it doesn't exist
-db.run(`
-  ALTER TABLE employees 
-  ADD COLUMN password TEXT
-`, (err) => {
-  if (err && !err.message.includes('duplicate column name')) {
-    console.error('Error adding password column:', err);
-  }
-});
-
-// Update all existing employees with UUID passwords
-db.all('SELECT id FROM employees WHERE password IS NULL', [], (err, employees) => {
-  if (err) {
-    console.error('Error fetching employees:', err);
-    return;
-  }
-
-  employees.forEach(employee => {
-    const password = uuidv4();
-    db.run('UPDATE employees SET password = ? WHERE id = ?', [password, employee.id], (err) => {
-      if (err) {
-        console.error(`Error updating employee ${employee.id}:`, err);
-      } else {
-        console.log(`Updated password for employee ${employee.id}`);
-      }
-    });
-  });
-});
-
 /**
  * @swagger
  * tags:
@@ -342,7 +313,7 @@ router.post('/skills', (req, res) => {
  * /api/employee:
  *   post:
  *     summary: Create a new employee
- *     description: Creates a new employee with a unique password key
+ *     description: Creates a new employee with optional password
  *     tags: [Employee]
  *     security:
  *       - ApiKeyAuth: []
@@ -370,6 +341,9 @@ router.post('/skills', (req, res) => {
  *               position:
  *                 type: string
  *                 description: Employee position
+ *               password:
+ *                 type: string
+ *                 description: Employee password (optional)
  *     responses:
  *       201:
  *         description: Employee created successfully
@@ -386,20 +360,21 @@ router.post('/skills', (req, res) => {
  *         description: Server error
  */
 router.post('/', (req, res) => {
-  const { name, teamId, email, position } = req.body;
+  const { name, teamId, email, position, password } = req.body;
   
   if (!name || !teamId || !email || !position) {
     return res.status(400).json({ error: 'All fields are required' });
   }
   
-  const password = uuidv4();
+  // Use provided password or null
+  const employeePassword = password || null;
   
   const sql = `
     INSERT INTO employees (name, team_id, email, position, password)
     VALUES (?, ?, ?, ?, ?)
   `;
   
-  db.run(sql, [name, teamId, email, position, password], function(err) {
+  db.run(sql, [name, teamId, email, position, employeePassword], function(err) {
     if (err) {
       return res.status(500).json({ error: err.message });
     }
@@ -410,10 +385,124 @@ router.post('/', (req, res) => {
       teamId,
       email,
       position,
-      password
+      password: employeePassword
     };
     
     res.status(201).json({ employee });
+  });
+});
+
+/**
+ * @swagger
+ * /api/employee/{id}:
+ *   put:
+ *     summary: Update an employee
+ *     description: Updates an employee's information without changing their password
+ *     tags: [Employee]
+ *     security:
+ *       - ApiKeyAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         schema:
+ *           type: integer
+ *         required: true
+ *         description: Employee ID
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required:
+ *               - name
+ *               - teamId
+ *               - email
+ *               - position
+ *             properties:
+ *               name:
+ *                 type: string
+ *                 description: Employee name
+ *               teamId:
+ *                 type: integer
+ *                 description: ID of the team
+ *               email:
+ *                 type: string
+ *                 description: Employee email
+ *               position:
+ *                 type: string
+ *                 description: Employee position
+ *               password:
+ *                 type: string
+ *                 description: Employee password (optional)
+ *     responses:
+ *       200:
+ *         description: Employee updated successfully
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 employee:
+ *                   $ref: '#/components/schemas/Employee'
+ *       400:
+ *         description: Invalid input
+ *       404:
+ *         description: Employee not found
+ *       500:
+ *         description: Server error
+ */
+router.put('/:id', (req, res) => {
+  const employeeId = req.params.id;
+  const { name, teamId, email, position, password } = req.body;
+  
+  if (!name || !teamId || !email || !position) {
+    return res.status(400).json({ error: 'Name, teamId, email, and position are required' });
+  }
+  
+  // First check if employee exists
+  db.get('SELECT * FROM employees WHERE id = ?', [employeeId], (err, employee) => {
+    if (err) {
+      return res.status(500).json({ error: err.message });
+    }
+    
+    if (!employee) {
+      return res.status(404).json({ error: 'Employee not found' });
+    }
+    
+    // If password is provided, use it; otherwise, keep the existing password
+    const updateSql = `
+      UPDATE employees 
+      SET name = ?, team_id = ?, email = ?, position = ?
+      ${password ? ', password = ?' : ''}
+      WHERE id = ?
+    `;
+    
+    const params = password 
+      ? [name, teamId, email, position, password, employeeId] 
+      : [name, teamId, email, position, employeeId];
+    
+    db.run(updateSql, params, function(err) {
+      if (err) {
+        return res.status(500).json({ error: err.message });
+      }
+      
+      // Return updated employee data
+      db.get(
+        `SELECT 
+          id, name, team_id as teamId, email, position, password 
+         FROM employees 
+         WHERE id = ?`, 
+        [employeeId], 
+        (err, updatedEmployee) => {
+          if (err) {
+            return res.status(500).json({ error: err.message });
+          }
+          
+          res.json({ employee: updatedEmployee });
+        }
+      );
+    });
   });
 });
 

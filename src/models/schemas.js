@@ -134,6 +134,7 @@
  *               password:
  *                 type: string
  *                 description: Unique UUID password for the employee
+ *                 required: false
  *               skills:
  *                 type: array
  *                 items:

@@ -152,7 +152,7 @@ async function importData(data) {
                     // Add employee
                     db.run(
                       'INSERT INTO employees (id, name, team_id, email, position, password) VALUES (?, ?, ?, ?, ?, ?)',
-                      [employee.id, employee.name, teamId, employee.email, employee.position, uuidv4()],
+                      [employee.id, employee.name, teamId, employee.email, employee.position, employee.password || null],
                       function(err) {
                         if (err) {
                           rejectEmployee(err);
