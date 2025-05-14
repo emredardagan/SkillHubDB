@@ -35,9 +35,6 @@ const { v4: uuidv4 } = require('uuid');
  *         position:
  *           type: string
  *           description: Employee position in the company
- *         password:
- *           type: string
- *           description: Unique password key for the employee
  *     Team:
  *       type: object
  *       properties:
@@ -98,7 +95,6 @@ router.get('/all', (req, res) => {
       e.name,
       e.team_id as teamId,
       t.name as teamName,
-      e.password,
       IFNULL(e.email, '') as email,
       IFNULL(e.position, '') as position
     FROM 

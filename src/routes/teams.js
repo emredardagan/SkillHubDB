@@ -172,8 +172,7 @@ router.get('/:teamId/employees', (req, res) => {
         name, 
         team_id as teamId, 
         IFNULL(email, '') as email, 
-        IFNULL(position, '') as position,
-        password
+        IFNULL(position, '') as position
       FROM employees 
       WHERE team_id = ?
     `, [teamId], (err, employees) => {
