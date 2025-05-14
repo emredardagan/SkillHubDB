@@ -29,6 +29,31 @@ const { db } = require('../config/db');
  *           type: string
  *           format: date-time
  *           description: Date when the team data was exported
+ *     TeamGroup:
+ *       type: object
+ *       properties:
+ *         id:
+ *           type: integer
+ *           description: Group ID
+ *           example: 1
+ *         name:
+ *           type: string
+ *           description: Group name
+ *           example: "Frontend Team"
+ *         skills:
+ *           type: array
+ *           description: List of skills associated with the group
+ *           items:
+ *             type: object
+ *             properties:
+ *               id:
+ *                 type: integer
+ *                 description: Skill ID
+ *                 example: 1
+ *               name:
+ *                 type: string
+ *                 description: Skill name
+ *                 example: "React"
  */
 
 /**
@@ -163,6 +188,114 @@ router.get('/:teamId/employees', (req, res) => {
         employees,
         exportDate
       });
+    });
+  });
+});
+
+/**
+ * @swagger
+ * /api/teams/{teamId}/groups-and-skills:
+ *   get:
+ *     summary: Get all groups and skills of a team
+ *     description: Retrieves all groups and their associated skills for a specific team
+ *     tags: [Teams]
+ *     security:
+ *       - ApiKeyAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: teamId
+ *         schema:
+ *           type: integer
+ *         required: true
+ *         description: Team ID
+ *         example: 1
+ *     responses:
+ *       200:
+ *         description: List of groups and their skills
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 groups:
+ *                   type: array
+ *                   items:
+ *                     $ref: '#/components/schemas/TeamGroup'
+ *             example:
+ *               groups:
+ *                 - id: 1
+ *                   name: "Frontend Team"
+ *                   skills:
+ *                     - id: 1
+ *                       name: "React"
+ *                     - id: 2
+ *                       name: "JavaScript"
+ *                 - id: 2
+ *                   name: "Backend Team"
+ *                   skills:
+ *                     - id: 3
+ *                       name: "Node.js"
+ *                     - id: 4
+ *                       name: "SQL"
+ *       401:
+ *         description: Unauthorized access
+ *       404:
+ *         description: Team not found
+ *       500:
+ *         description: Server error
+ */
+router.get('/:teamId/groups-and-skills', (req, res) => {
+  const { teamId } = req.params;
+  
+  // First check if team exists
+  db.get('SELECT * FROM teams WHERE id = ?', [teamId], (err, team) => {
+    if (err) {
+      return res.status(500).json({ error: err.message });
+    }
+    
+    if (!team) {
+      return res.status(404).json({ error: 'Team not found' });
+    }
+    
+    // Get groups and their skills for the team
+    db.all(`
+      SELECT 
+        CAST(sg.id AS INTEGER) as id,
+        sg.name,
+        json_group_array(
+          CASE WHEN s.id IS NULL THEN NULL ELSE
+            json_object(
+              'id', CAST(s.id AS INTEGER),
+              'name', s.name
+            )
+          END
+        ) as skills
+      FROM skill_groups sg
+      LEFT JOIN skills s ON sg.id = s.group_id
+      LEFT JOIN employee_skills es ON s.id = es.skill_id
+      LEFT JOIN employees e ON es.employee_id = e.id
+      WHERE e.team_id = ?
+      GROUP BY sg.id, sg.name
+    `, [teamId], (err, groups) => {
+      if (err) {
+        return res.status(500).json({ error: err.message });
+      }
+      
+      // Handle empty results
+      if (!groups || groups.length === 0) {
+        return res.json({ groups: [] });
+      }
+      
+      // Parse the skills JSON string for each group and filter out null values
+      const formattedGroups = groups.map(group => {
+        const parsedSkills = JSON.parse(group.skills || '[]');
+        return {
+          ...group,
+          skills: parsedSkills.filter(skill => skill !== null)
+        };
+      });
+      
+      res.json({ groups: formattedGroups });
     });
   });
 });

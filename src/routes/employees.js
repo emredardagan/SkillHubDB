@@ -299,8 +299,9 @@ router.post('/skills', (req, res) => {
         return res.status(500).json({ error: err.message });
       }
       
+      // Return empty array instead of 404 error
       if (!skills || skills.length === 0) {
-        return res.status(404).json({ error: 'Employee has no skills' });
+        return res.json({ skills: [] });
       }
       
       res.json({ skills });

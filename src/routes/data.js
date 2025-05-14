@@ -432,6 +432,17 @@ router.get('/teamData/:teamId', (req, res) => {
         return res.status(500).json({ error: err.message });
       }
       
+      // Handle empty results
+      if (!groupsWithSkills || groupsWithSkills.length === 0) {
+        // Return empty structure
+        return res.json({
+          teamName: team.teamName,
+          groups: [],
+          employees: [],
+          exportDate: team.exportDate
+        });
+      }
+      
       // Process groups and skills
       const groups = [];
       const groupMap = {};
@@ -478,6 +489,16 @@ router.get('/teamData/:teamId', (req, res) => {
       `, [teamId], (err, employeeData) => {
         if (err) {
           return res.status(500).json({ error: err.message });
+        }
+        
+        // Handle empty results
+        if (!employeeData || employeeData.length === 0) {
+          return res.json({
+            teamName: team.teamName,
+            groups: groups,
+            employees: [],
+            exportDate: team.exportDate
+          });
         }
         
         // Process employees

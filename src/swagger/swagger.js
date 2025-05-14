@@ -9,7 +9,7 @@ const swaggerOptions = {
     openapi: '3.0.0',
     info: {
       title: 'SkillHubDB API',
-      version: '1.0.0',
+      version: '1.0.1',
       description: 'SkillHubDB API Documentation - Central SQLite database for Growth Skill Pro and Skill Spark',
       contact: {
         name: 'API Support',
