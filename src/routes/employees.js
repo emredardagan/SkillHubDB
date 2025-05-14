@@ -192,7 +192,7 @@ router.post('/team', (req, res) => {
  * /api/employee/skills:
  *   post:
  *     summary: Get all skills of an employee
- *     description: Returns a list of all skills for a specific employee without scores. Requires password verification.
+ *     description: Returns a list of all skills for a specific employee without scores.
  *     tags: [Employee]
  *     security:
  *       - ApiKeyAuth: []
@@ -204,16 +204,11 @@ router.post('/team', (req, res) => {
  *             type: object
  *             required:
  *               - employeeId
- *               - password
  *             properties:
  *               employeeId:
  *                 type: integer
  *                 description: Employee ID
  *                 example: 1
- *               password:
- *                 type: string
- *                 description: Employee's password key
- *                 example: "550e8400-e29b-41d4-a716-446655440000"
  *     responses:
  *       200:
  *         description: List of skills
@@ -249,59 +244,162 @@ router.post('/team', (req, res) => {
  *                   name: "Node.js"
  *                   groupId: 1
  *                   groupName: "Programming Languages"
- *       401:
- *         description: Unauthorized access or invalid password
+ *       400:
+ *         description: Invalid input
  *       404:
  *         description: Employee not found
  *       500:
  *         description: Server error
  */
 router.post('/skills', (req, res) => {
-  const { employeeId, password } = req.body;
+  const { employeeId } = req.body;
   
-  if (!employeeId || !password) {
-    return res.status(401).json({ error: 'Employee ID and password are required' });
+  if (!employeeId) {
+    return res.status(400).json({ error: 'Employee ID is required' });
   }
   
-  // First verify the password
-  db.get('SELECT id FROM employees WHERE id = ? AND password = ?', [employeeId, password], (err, employee) => {
+  // Get the skills
+  const sql = `
+    SELECT DISTINCT
+      s.id,
+      s.name,
+      s.group_id as groupId,
+      sg.name as groupName
+    FROM 
+      skills s
+    JOIN
+      skill_groups sg ON s.group_id = sg.id
+    JOIN
+      employee_skills es ON s.id = es.skill_id
+    WHERE 
+      es.employee_id = ?
+  `;
+  
+  db.all(sql, [employeeId], (err, skills) => {
     if (err) {
       return res.status(500).json({ error: err.message });
     }
     
-    if (!employee) {
-      return res.status(401).json({ error: 'Invalid password or employee not found' });
+    // Return empty array instead of 404 error
+    if (!skills || skills.length === 0) {
+      return res.json({ skills: [] });
     }
     
-    // If password is correct, get the skills
-    const sql = `
-      SELECT DISTINCT
-        s.id,
-        s.name,
-        s.group_id as groupId,
-        sg.name as groupName
-      FROM 
-        skills s
-      JOIN
-        skill_groups sg ON s.group_id = sg.id
-      JOIN
-        employee_skills es ON s.id = es.skill_id
-      WHERE 
-        es.employee_id = ?
-    `;
+    res.json({ skills });
+  });
+});
+
+/**
+ * @swagger
+ * /api/employee/skills-with-scores:
+ *   post:
+ *     summary: Get all skills of an employee with scores
+ *     description: Returns a list of all skills for a specific employee including both manager-assigned scores and self-scores.
+ *     tags: [Employee]
+ *     security:
+ *       - ApiKeyAuth: []
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required:
+ *               - employeeId
+ *             properties:
+ *               employeeId:
+ *                 type: integer
+ *                 description: Employee ID
+ *                 example: 1
+ *     responses:
+ *       200:
+ *         description: List of skills with scores
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 skills:
+ *                   type: array
+ *                   items:
+ *                     type: object
+ *                     properties:
+ *                       id:
+ *                         type: integer
+ *                         description: ID of the skill
+ *                       name:
+ *                         type: string
+ *                         description: Name of the skill
+ *                       groupId:
+ *                         type: integer
+ *                         description: ID of the skill group
+ *                       groupName:
+ *                         type: string
+ *                         description: Name of the skill group
+ *                       score:
+ *                         type: number
+ *                         description: Manager-assigned score
+ *                       selfScore:
+ *                         type: number
+ *                         description: Self-assessment score
+ *             example:
+ *               skills:
+ *                 - id: 1
+ *                   name: "JavaScript"
+ *                   groupId: 1
+ *                   groupName: "Programming Languages"
+ *                   score: 4
+ *                   selfScore: 3
+ *                 - id: 2
+ *                   name: "Node.js"
+ *                   groupId: 1
+ *                   groupName: "Programming Languages"
+ *                   score: 5
+ *                   selfScore: 4
+ *       400:
+ *         description: Invalid input
+ *       404:
+ *         description: Employee not found
+ *       500:
+ *         description: Server error
+ */
+router.post('/skills-with-scores', (req, res) => {
+  const { employeeId } = req.body;
+  
+  if (!employeeId) {
+    return res.status(400).json({ error: 'Employee ID is required' });
+  }
+  
+  // Get the skills with scores directly without password verification
+  const sql = `
+    SELECT 
+      s.id,
+      s.name,
+      s.group_id as groupId,
+      sg.name as groupName,
+      es.score,
+      es.selfScore
+    FROM 
+      skills s
+    JOIN
+      skill_groups sg ON s.group_id = sg.id
+    JOIN
+      employee_skills es ON s.id = es.skill_id
+    WHERE 
+      es.employee_id = ?
+  `;
+  
+  db.all(sql, [employeeId], (err, skills) => {
+    if (err) {
+      return res.status(500).json({ error: err.message });
+    }
     
-    db.all(sql, [employeeId], (err, skills) => {
-      if (err) {
-        return res.status(500).json({ error: err.message });
-      }
-      
-      // Return empty array instead of 404 error
-      if (!skills || skills.length === 0) {
-        return res.json({ skills: [] });
-      }
-      
-      res.json({ skills });
-    });
+    // Return empty array instead of 404 error
+    if (!skills || skills.length === 0) {
+      return res.json({ skills: [] });
+    }
+    
+    res.json({ skills });
   });
 });
 
@@ -501,6 +599,186 @@ router.put('/:id', (req, res) => {
       );
     });
   });
+});
+
+/**
+ * @swagger
+ * /api/employee/update-self-score:
+ *   post:
+ *     summary: Update employee self-scores for multiple skills
+ *     description: Allows employees to update their self-assessment scores for multiple skills in a single request
+ *     tags: [Employee]
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required:
+ *               - employeeId
+ *               - skills
+ *             properties:
+ *               employeeId:
+ *                 type: integer
+ *                 description: Employee ID
+ *                 example: 1
+ *               skills:
+ *                 type: array
+ *                 description: Array of skills with their self-scores
+ *                 items:
+ *                   type: object
+ *                   required:
+ *                     - skillId
+ *                     - selfScore
+ *                   properties:
+ *                     skillId:
+ *                       type: integer
+ *                       description: Skill ID to update
+ *                     selfScore:
+ *                       type: integer
+ *                       description: New self-assessment score
+ *                 example:
+ *                   - skillId: 1
+ *                     selfScore: 4
+ *                   - skillId: 2
+ *                     selfScore: 5
+ *     responses:
+ *       200:
+ *         description: Self-scores updated successfully
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 message:
+ *                   type: string
+ *                   example: "Self-scores updated successfully"
+ *                 updatedSkills:
+ *                   type: array
+ *                   items:
+ *                     type: object
+ *                     properties:
+ *                       skillId:
+ *                         type: integer
+ *                       selfScore:
+ *                         type: integer
+ *                       status:
+ *                         type: string
+ *                         description: Status of the update operation
+ *             example:
+ *               message: "Self-scores updated successfully"
+ *               updatedSkills:
+ *                 - skillId: 1
+ *                   selfScore: 4
+ *                   status: "success"
+ *                 - skillId: 2
+ *                   selfScore: 5
+ *                   status: "success"
+ *       400:
+ *         description: Invalid input
+ *       404:
+ *         description: Employee not found
+ *       500:
+ *         description: Server error
+ */
+router.post('/update-self-score', (req, res) => {
+  const { employeeId, skills } = req.body;
+  
+  // Validate required fields
+  if (!employeeId || !skills || !Array.isArray(skills) || skills.length === 0) {
+    return res.status(400).json({ error: 'Employee ID and non-empty skills array are required' });
+  }
+  
+  // Validate each skill entry
+  for (const skill of skills) {
+    if (!skill.skillId || skill.selfScore === undefined) {
+      return res.status(400).json({ error: 'Each skill must have skillId and selfScore' });
+    }
+    
+    // Ensure selfScore is an integer
+    if (!Number.isInteger(Number(skill.selfScore))) {
+      return res.status(400).json({ error: `Self-score must be an integer for skill ID ${skill.skillId}` });
+    }
+  }
+  
+  // Process each skill update
+  const updatedSkills = [];
+  let completedUpdates = 0;
+  
+  skills.forEach(skill => {
+    // Check if the employee has this skill
+    db.get(
+      'SELECT * FROM employee_skills WHERE employee_id = ? AND skill_id = ?',
+      [employeeId, skill.skillId],
+      (err, employeeSkill) => {
+        if (err) {
+          updatedSkills.push({
+            skillId: skill.skillId,
+            selfScore: skill.selfScore,
+            status: 'error',
+            message: err.message
+          });
+          checkCompletion();
+          return;
+        }
+        
+        if (!employeeSkill) {
+          updatedSkills.push({
+            skillId: skill.skillId,
+            selfScore: skill.selfScore,
+            status: 'error',
+            message: 'Skill not found for this employee'
+          });
+          checkCompletion();
+          return;
+        }
+        
+        // Update the self-score
+        db.run(
+          'UPDATE employee_skills SET selfScore = ? WHERE employee_id = ? AND skill_id = ?',
+          [skill.selfScore, employeeId, skill.skillId],
+          function(err) {
+            if (err) {
+              updatedSkills.push({
+                skillId: skill.skillId,
+                selfScore: skill.selfScore,
+                status: 'error',
+                message: err.message
+              });
+            } else if (this.changes === 0) {
+              updatedSkills.push({
+                skillId: skill.skillId,
+                selfScore: skill.selfScore,
+                status: 'error',
+                message: 'Failed to update self-score'
+              });
+            } else {
+              updatedSkills.push({
+                skillId: skill.skillId,
+                selfScore: skill.selfScore,
+                status: 'success'
+              });
+            }
+            
+            checkCompletion();
+          }
+        );
+      }
+    );
+  });
+  
+  // Helper function to check if all updates are completed
+  function checkCompletion() {
+    completedUpdates++;
+    
+    if (completedUpdates === skills.length) {
+      // All updates are completed, send response
+      res.json({
+        message: 'Self-scores updated successfully',
+        updatedSkills
+      });
+    }
+  }
 });
 
 module.exports = router; 
