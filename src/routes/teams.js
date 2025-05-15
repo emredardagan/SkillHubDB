@@ -193,6 +193,100 @@ router.get('/:teamId/employees', (req, res) => {
 
 /**
  * @swagger
+ * /api/teams/{teamId}/employees-with-password:
+ *   get:
+ *     summary: Get all employees of a team including password information
+ *     tags: [Teams]
+ *     security:
+ *       - ApiKeyAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: teamId
+ *         schema:
+ *           type: integer
+ *         required: true
+ *         description: Team ID
+ *         example: 1
+ *     responses:
+ *       200:
+ *         description: List of employees with password information
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 employees:
+ *                   type: array
+ *                   items:
+ *                     allOf:
+ *                       - $ref: '#/components/schemas/Employee'
+ *                       - type: object
+ *                         properties:
+ *                           password:
+ *                             type: string
+ *                             description: Employee password
+ *                 exportDate:
+ *                   type: string
+ *                   format: date-time
+ *                   description: Date when the data was exported
+ *             example:
+ *               employees:
+ *                 - id: 1
+ *                   name: "John Doe"
+ *                   teamId: 1
+ *                   email: "john.doe@example.com"
+ *                   position: "Software Engineer"
+ *                   password: "1234-5678-9012"
+ *               exportDate: "2024-03-20T10:00:00Z"
+ *       401:
+ *         description: Unauthorized access
+ *       404:
+ *         description: Team not found
+ *       500:
+ *         description: Server error
+ */
+router.get('/:teamId/employees-with-password', (req, res) => {
+  const { teamId } = req.params;
+  
+  // First get the team to access its exportDate
+  db.get('SELECT * FROM teams WHERE id = ?', [teamId], (err, team) => {
+    if (err) {
+      return res.status(500).json({ error: err.message });
+    }
+    
+    if (!team) {
+      return res.status(404).json({ error: 'Team not found' });
+    }
+    
+    // Get the team's employees including password
+    db.all(`
+      SELECT 
+        id, 
+        name, 
+        team_id as teamId, 
+        IFNULL(email, '') as email, 
+        IFNULL(position, '') as position,
+        IFNULL(password, '') as password
+      FROM employees 
+      WHERE team_id = ?
+    `, [teamId], (err, employees) => {
+      if (err) {
+        return res.status(500).json({ error: err.message });
+      }
+      
+      // Use the team's exportDate or current date if not available
+      const exportDate = team.exportDate || new Date().toISOString();
+      
+      res.json({ 
+        employees,
+        exportDate
+      });
+    });
+  });
+});
+
+/**
+ * @swagger
  * /api/teams/{teamId}/groups-and-skills:
  *   get:
  *     summary: Get all groups and skills of a team
