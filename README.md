@@ -106,7 +106,7 @@ All APIs are documented with Swagger and accessible via the `/api-docs` endpoint
 ### Data Management
 
 - `POST /api/save` - Saves team data (updates if the team already exists)
-- `POST /api/reset` - Resets the database and imports all data from data.json
+- `POST /api/reset` - Completely resets the database, removing all data
 - `POST /api/reset-database` - Completely resets the database, does not load data
 
 ## Database Schema

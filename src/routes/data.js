@@ -169,7 +169,7 @@ router.post('/save', (req, res) => {
  * @swagger
  * /api/reset:
  *   post:
- *     summary: Reset the database and reimport all data from data.json
+ *     summary: Reset the database completely, removing all data
  *     tags: [Data]
  *     security:
  *       - ApiKeyAuth: []
@@ -183,12 +183,6 @@ router.post('/save', (req, res) => {
  *               properties:
  *                 message:
  *                   type: string
- *                 teamsImported:
- *                   type: integer
- *                 employeesImported:
- *                   type: integer
- *                 skillsImported:
- *                   type: integer
  *       401:
  *         description: Unauthorized access
  *       500:
@@ -216,116 +210,11 @@ router.post('/reset', (req, res) => {
               db.run('DELETE FROM teams', err => {
                 if (err) throw err;
                 
-                // Import teams from data.json
-                const dataJson = getJsonData();
-                if (!dataJson) {
-                  db.run('ROLLBACK');
-                  return res.status(500).json({ error: 'Error reading data.json' });
-                }
-                
-                let teamsImported = 0;
-                let employeesImported = 0;
-                let skillsImported = 0;
-                
-                // Process each team with all its data
-                const processAllData = async () => {
-                  try {
-                    for (const teamData of dataJson) {
-                      await importData(teamData);
-                      teamsImported++;
-                    }
-                    
-                    db.run('COMMIT', err => {
-                      if (err) throw err;
-                      
-                      // Count employees and skills
-                      db.get('SELECT COUNT(*) as count FROM employees', (err, empResult) => {
-                        if (err) throw err;
-                        
-                        db.get('SELECT COUNT(*) as count FROM employee_skills', (err, skillResult) => {
-                          if (err) throw err;
-                          
-                          res.json({ 
-                            message: 'Database reset successfully and all data imported', 
-                            teamsImported,
-                            employeesImported: empResult.count,
-                            skillsImported: skillResult.count
-                          });
-                        });
-                      });
-                    });
-                  } catch (err) {
-                    db.run('ROLLBACK');
-                    throw err;
-                  }
-                };
-                
-                processAllData().catch(err => {
-                  db.run('ROLLBACK');
-                  res.status(500).json({ error: err.message });
-                });
-              });
-            });
-          });
-        });
-      });
-    });
-  } catch (err) {
-    db.run('ROLLBACK');
-    res.status(500).json({ error: err.message });
-  }
-});
-
-/**
- * @swagger
- * /api/reset-database:
- *   post:
- *     summary: Completely reset the database without importing any data
- *     tags: [Data]
- *     security:
- *       - ApiKeyAuth: []
- *     responses:
- *       200:
- *         description: Database completely reset
- *         content:
- *           application/json:
- *             schema:
- *               type: object
- *               properties:
- *                 message:
- *                   type: string
- *       401:
- *         description: Unauthorized access
- *       500:
- *         description: Server error
- */
-router.post('/reset-database', (req, res) => {
-  try {
-    db.serialize(() => {
-      // Start transaction
-      db.run('BEGIN TRANSACTION');
-      
-      // Delete all data from tables
-      db.run('DELETE FROM employee_skills', err => {
-        if (err) throw err;
-        
-        db.run('DELETE FROM skills', err => {
-          if (err) throw err;
-          
-          db.run('DELETE FROM skill_groups', err => {
-            if (err) throw err;
-            
-            db.run('DELETE FROM employees', err => {
-              if (err) throw err;
-              
-              db.run('DELETE FROM teams', err => {
-                if (err) throw err;
-                
                 db.run('COMMIT', err => {
                   if (err) throw err;
                   
                   res.json({ 
-                    message: 'Database completely reset. All data deleted.'
+                    message: 'Database reset successfully. All data has been deleted.'
                   });
                 });
               });
