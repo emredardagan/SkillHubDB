@@ -71,10 +71,14 @@
  *         group_id:
  *           type: integer
  *           description: Group ID
+ *         description:
+ *           type: string
+ *           description: Skill Description
  *       example:
  *         id: 1
  *         name: JavaScript
  *         group_id: 1
+ *         description: JavaScript is a programming language that conforms to the ECMAScript specification.
  *     EmployeeSkill:
  *       type: object
  *       properties:
@@ -182,4 +186,7 @@
  *                     name:
  *                       type: string
  *                       description: Skill Name
+ *                     description:
+ *                       type: string
+ *                       description: Skill Description
  */ 

@@ -67,6 +67,7 @@ db.serialize(() => {
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       name TEXT NOT NULL,
       group_id INTEGER,
+      description TEXT,
       FOREIGN KEY (group_id) REFERENCES skill_groups(id),
       UNIQUE(name, group_id)
     )

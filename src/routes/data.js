@@ -94,6 +94,9 @@ const { importData, getJsonData } = require('../utils/dataHelpers');
  *                     name:
  *                       type: string
  *                       description: Name of the skill
+ *                     description:
+ *                       type: string
+ *                       description: Description of the skill
  */
 
 /**
@@ -310,7 +313,7 @@ router.get('/teamData/:teamId', (req, res) => {
     
     // Get skill groups for the team
     db.all(`
-      SELECT DISTINCT sg.id, sg.name, sg.short_name as shortName, sg.has_average as hasAverage, s.name as skill
+      SELECT DISTINCT sg.id, sg.name, sg.short_name as shortName, sg.has_average as hasAverage, s.id as skillId, s.name as skill, s.description
       FROM skill_groups sg
       JOIN skills s ON s.group_id = sg.id
       JOIN employee_skills es ON es.skill_id = s.id
@@ -339,6 +342,7 @@ router.get('/teamData/:teamId', (req, res) => {
       groupsWithSkills.forEach(item => {
         if (!groupMap[item.name]) {
           groupMap[item.name] = {
+            id: item.id,
             name: item.name,
             shortName: item.shortName,
             hasAverage: item.hasAverage === 1,
@@ -347,8 +351,16 @@ router.get('/teamData/:teamId', (req, res) => {
           groups.push(groupMap[item.name]);
         }
         
-        if (!groupMap[item.name].skills.includes(item.skill)) {
-          groupMap[item.name].skills.push(item.skill);
+        // Check if skill already exists in the array
+        const existingSkill = groupMap[item.name].skills.find(s => s.id === item.skillId);
+        
+        if (!existingSkill) {
+          // Add skill as an object with name and description
+          groupMap[item.name].skills.push({
+            id: item.skillId,
+            name: item.skill,
+            description: item.description
+          });
         }
       });
       
@@ -356,9 +368,13 @@ router.get('/teamData/:teamId', (req, res) => {
       db.all(`
         SELECT 
           e.id, 
-          e.name as employee, 
+          e.name as employee,
+          e.email,
+          e.position, 
           AVG(es.score) as overallAverage,
+          s.id as skillId,
           s.name as skill,
+          s.description as skillDescription,
           s.group_id,
           sg.name as groupName,
           es.score,
@@ -397,7 +413,10 @@ router.get('/teamData/:teamId', (req, res) => {
         employeeData.forEach(item => {
           if (!employeeMap[item.employee]) {
             employeeMap[item.employee] = {
-              employee: item.employee,
+              id: item.id,
+              name: item.employee,
+              email: item.email,
+              position: item.position,
               overallAverage: 0, // Will calculate later
               groupAverages: [],
               skills: []
@@ -414,7 +433,9 @@ router.get('/teamData/:teamId', (req, res) => {
           else if (item.score >= 1) rating = 'Beginner';
           
           employeeMap[item.employee].skills.push({
+            id: item.skillId,
             skill: item.skill,
+            description: item.skillDescription,
             score: item.score,
             selfScore: item.selfScore,
             rating: rating,

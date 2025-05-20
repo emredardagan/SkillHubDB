@@ -54,6 +54,10 @@ const { db } = require('../config/db');
  *                 type: string
  *                 description: Skill name
  *                 example: "React"
+ *               description:
+ *                 type: string
+ *                 description: Skill description
+ *                 example: "A JavaScript library for building user interfaces"
  */
 
 /**
@@ -321,15 +325,19 @@ router.get('/:teamId/employees-with-password', (req, res) => {
  *                   skills:
  *                     - id: 1
  *                       name: "React"
+ *                       description: "A JavaScript library for building user interfaces"
  *                     - id: 2
  *                       name: "JavaScript"
+ *                       description: "A programming language that conforms to the ECMAScript specification"
  *                 - id: 2
  *                   name: "Backend Team"
  *                   skills:
  *                     - id: 3
  *                       name: "Node.js"
+ *                       description: "A JavaScript runtime built on Chrome's V8 JavaScript engine"
  *                     - id: 4
  *                       name: "SQL"
+ *                       description: "A standard language for storing, manipulating and retrieving data in databases"
  *       401:
  *         description: Unauthorized access
  *       404:
@@ -359,7 +367,8 @@ router.get('/:teamId/groups-and-skills', (req, res) => {
           CASE WHEN s.id IS NULL THEN NULL ELSE
             json_object(
               'id', CAST(s.id AS INTEGER),
-              'name', s.name
+              'name', s.name,
+              'description', s.description
             )
           END
         ) as skills

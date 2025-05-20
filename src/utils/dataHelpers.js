@@ -20,23 +20,33 @@ function addEmployeeSkill(employeeId, skillId, score, selfScore) {
 }
 
 // Add skill helper function
-function addSkill(skillId, skillName, groupId) {
+function addSkill(skillId, skillName, groupId, description) {
   return new Promise((resolve, reject) => {
     // First check if skill exists
-    db.get('SELECT id FROM skills WHERE id = ?', [skillId], (err, skill) => {
+    db.get('SELECT id, name, description FROM skills WHERE id = ?', [skillId], (err, skill) => {
       if (err) {
         reject(err);
         return;
       }
 
       if (skill) {
-        // Skill already exists, return its ID
-        resolve(skill.id);
+        // Skill exists, update its name and description
+        db.run(
+          'UPDATE skills SET name = ?, description = ?, group_id = ? WHERE id = ?',
+          [skillName, description, groupId, skillId],
+          err => {
+            if (err) {
+              reject(err);
+            } else {
+              resolve(skillId);
+            }
+          }
+        );
       } else {
         // Insert new skill
         db.run(
-          'INSERT INTO skills (id, name, group_id) VALUES (?, ?, ?)',
-          [skillId, skillName, groupId],
+          'INSERT INTO skills (id, name, group_id, description) VALUES (?, ?, ?, ?)',
+          [skillId, skillName, groupId, description],
           function(err) {
             if (err) {
               reject(err);
@@ -122,7 +132,9 @@ async function importData(data) {
 
                     // Add skills for this group
                     const skillPromises = group.skills.map(skill => {
-                      return addSkill(skill.id, skill.name, groupId);
+                      // Find skill description from the data
+                      const skillDescription = skill.description || '';
+                      return addSkill(parseInt(skill.id), skill.name, groupId, skillDescription);
                     });
 
                     Promise.all(skillPromises)
@@ -172,10 +184,37 @@ async function importData(data) {
                               return;
                             }
 
-                            // Add employee-skill relationship
-                            addEmployeeSkill(employeeId, skillId, skillData.score, skillData.selfScore)
-                              .then(resolveSkill)
-                              .catch(rejectSkill);
+                            // Get existing skill to update
+                            db.get('SELECT id, name, description FROM skills WHERE id = ?', [skillId], (err, skill) => {
+                              if (err) {
+                                rejectSkill(err);
+                                return;
+                              }
+
+                              if (skill && skillData.description) {
+                                // Update skill description
+                                db.run(
+                                  'UPDATE skills SET description = ? WHERE id = ?',
+                                  [skillData.description, skillId],
+                                  err => {
+                                    if (err) {
+                                      rejectSkill(err);
+                                      return;
+                                    }
+                                    
+                                    // After updating description, add employee-skill relationship
+                                    addEmployeeSkill(employeeId, skillId, skillData.score, skillData.selfScore)
+                                      .then(resolveSkill)
+                                      .catch(rejectSkill);
+                                  }
+                                );
+                              } else {
+                                // Just add employee-skill relationship if no description update needed
+                                addEmployeeSkill(employeeId, skillId, skillData.score, skillData.selfScore)
+                                  .then(resolveSkill)
+                                  .catch(rejectSkill);
+                              }
+                            });
                           });
                         });
 
