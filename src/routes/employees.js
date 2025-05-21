@@ -204,11 +204,15 @@ router.post('/team', (req, res) => {
  *             type: object
  *             required:
  *               - employeeId
+ *               - password
  *             properties:
  *               employeeId:
  *                 type: integer
  *                 description: Employee ID
  *                 example: 1
+ *               password:
+ *                 type: string
+ *                 description: Employee password
  *     responses:
  *       200:
  *         description: List of skills
@@ -252,40 +256,57 @@ router.post('/team', (req, res) => {
  *         description: Server error
  */
 router.post('/skills', (req, res) => {
-  const { employeeId } = req.body;
+  const { employeeId, password } = req.body;
   
-  if (!employeeId) {
-    return res.status(400).json({ error: 'Employee ID is required' });
+  if (!employeeId || !password) {
+    return res.status(400).json({ error: 'Employee ID and password are required' });
   }
   
-  // Get the skills
-  const sql = `
-    SELECT DISTINCT
-      s.id,
-      s.name,
-      s.group_id as groupId,
-      sg.name as groupName
-    FROM 
-      skills s
-    JOIN
-      skill_groups sg ON s.group_id = sg.id
-    JOIN
-      employee_skills es ON s.id = es.skill_id
-    WHERE 
-      es.employee_id = ?
+  // First verify the employee's password
+  const verifySQL = `
+    SELECT id 
+    FROM employees 
+    WHERE id = ? AND password = ?
   `;
   
-  db.all(sql, [employeeId], (err, skills) => {
+  db.get(verifySQL, [employeeId, password], (err, employee) => {
     if (err) {
       return res.status(500).json({ error: err.message });
     }
     
-    // Return empty array instead of 404 error
-    if (!skills || skills.length === 0) {
-      return res.json({ skills: [] });
+    if (!employee) {
+      return res.status(401).json({ error: 'Invalid employee ID or password' });
     }
     
-    res.json({ skills });
+    // If password verification successful, get the skills
+    const sql = `
+      SELECT DISTINCT
+        s.id,
+        s.name,
+        s.group_id as groupId,
+        sg.name as groupName
+      FROM 
+        skills s
+      JOIN
+        skill_groups sg ON s.group_id = sg.id
+      JOIN
+        employee_skills es ON s.id = es.skill_id
+      WHERE 
+        es.employee_id = ?
+    `;
+    
+    db.all(sql, [employeeId], (err, skills) => {
+      if (err) {
+        return res.status(500).json({ error: err.message });
+      }
+      
+      // Return empty array instead of 404 error
+      if (!skills || skills.length === 0) {
+        return res.json({ skills: [] });
+      }
+      
+      res.json({ skills });
+    });
   });
 });
 
