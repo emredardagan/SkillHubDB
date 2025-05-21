@@ -232,6 +232,9 @@ router.post('/team', (req, res) => {
  *                       name:
  *                         type: string
  *                         description: Name of the skill
+ *                       description:
+ *                         type: string
+ *                         description: Description of the skill
  *                       groupId:
  *                         type: integer
  *                         description: ID of the skill group
@@ -242,10 +245,12 @@ router.post('/team', (req, res) => {
  *               skills:
  *                 - id: 1
  *                   name: "JavaScript"
+ *                   description: "A programming language for web development"
  *                   groupId: 1
  *                   groupName: "Programming Languages"
  *                 - id: 2
  *                   name: "Node.js"
+ *                   description: "A JavaScript runtime environment"
  *                   groupId: 1
  *                   groupName: "Programming Languages"
  *       400:
@@ -283,6 +288,7 @@ router.post('/skills', (req, res) => {
       SELECT DISTINCT
         s.id,
         s.name,
+        s.description,
         s.group_id as groupId,
         sg.name as groupName
       FROM 
