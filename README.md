@@ -150,25 +150,8 @@ CREATE TABLE skill_groups (
 CREATE TABLE skills (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   name TEXT NOT NULL,
+  description TEXT,
   group_id INTEGER,
   FOREIGN KEY (group_id) REFERENCES skill_groups (id) ON DELETE SET NULL
 )
 ```
-
-### Employee Skills
-
-```sql
-CREATE TABLE employee_skills (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  employee_id INTEGER NOT NULL,
-  skill_id INTEGER NOT NULL,
-  score INTEGER NOT NULL,
-  FOREIGN KEY (employee_id) REFERENCES employees (id) ON DELETE CASCADE,
-  FOREIGN KEY (skill_id) REFERENCES skills (id) ON DELETE CASCADE,
-  UNIQUE(employee_id, skill_id)
-)
-```
-
-## License
-
-This project is licensed under the MIT License. See the `LICENSE` file for more information.

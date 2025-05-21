@@ -66,10 +66,9 @@ db.serialize(() => {
     CREATE TABLE IF NOT EXISTS skills (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       name TEXT NOT NULL,
-      group_id INTEGER,
       description TEXT,
-      FOREIGN KEY (group_id) REFERENCES skill_groups(id),
-      UNIQUE(name, group_id)
+      group_id INTEGER,
+      FOREIGN KEY (group_id) REFERENCES skill_groups (id) ON DELETE SET NULL
     )
   `, err => {
     if (err) {
