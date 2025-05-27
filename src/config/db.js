@@ -19,7 +19,8 @@ db.serialize(() => {
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       name TEXT NOT NULL UNIQUE,
       description TEXT,
-      exportDate TEXT
+      exportDate TEXT,
+      password TEXT
     )
   `, err => {
     if (err) {

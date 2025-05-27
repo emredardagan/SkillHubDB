@@ -266,7 +266,8 @@ async function importData(data) {
           } else {
             // Create a new team
             const exportDate = data.exportDate || null;
-            db.run('INSERT INTO teams (name, exportDate) VALUES (?, ?)', [data.teamName, exportDate], function(err) {
+            const teamPassword = data.teamPassword || null;
+            db.run('INSERT INTO teams (name, exportDate, password) VALUES (?, ?, ?)', [data.teamName, exportDate, teamPassword], function(err) {
               if (err) {
                 db.run('ROLLBACK');
                 reject(err);

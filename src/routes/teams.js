@@ -99,7 +99,7 @@ router.get('/', (req, res) => {
     }
     
     // Teams exist, query them
-    db.all('SELECT id, name, description, exportDate FROM teams', (err, teams) => {
+    db.all('SELECT id, name, description, exportDate, password FROM teams', (err, teams) => {
       if (err) {
         return res.status(500).json({ error: err.message });
       }

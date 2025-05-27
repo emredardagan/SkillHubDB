@@ -13,9 +13,13 @@
  *         name:
  *           type: string
  *           description: Team Name
+ *         password:
+ *           type: string
+ *           description: Team Password
  *       example:
  *         id: 1
  *         name: Tardis
+ *         password: team123
  *     Employee:
  *       type: object
  *       required:
@@ -112,6 +116,9 @@
  *         teamDescription:
  *           type: string
  *           description: Team Description
+ *         teamPassword:
+ *           type: string
+ *           description: Team Password
  *         exportDate:
  *           type: string
  *           format: date-time
