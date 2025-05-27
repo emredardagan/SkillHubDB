@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const { db } = require('../config/db');
+const bcrypt = require('bcrypt');
 
 /**
  * @swagger
@@ -15,13 +16,21 @@ const { db } = require('../config/db');
  *   schemas:
  *     Team:
  *       type: object
+ *       required:
+ *         - name
+ *         - password
  *       properties:
  *         id:
  *           type: integer
  *           description: Team ID
+ *           readOnly: true
  *         name:
  *           type: string
  *           description: Team name
+ *         password:
+ *           type: string
+ *           format: password
+ *           description: Team password (write-only)
  *         description:
  *           type: string
  *           description: Team description
@@ -29,6 +38,11 @@ const { db } = require('../config/db');
  *           type: string
  *           format: date-time
  *           description: Date when the team data was exported
+ *       example:
+ *         id: 1
+ *         name: Tardis
+ *         description: The Doctor's time machine
+ *         exportDate: "2024-03-20T10:00:00Z"
  *     TeamGroup:
  *       type: object
  *       properties:
@@ -106,6 +120,173 @@ router.get('/', (req, res) => {
       
       res.json({ teams });
     });
+  });
+});
+
+/**
+ * @swagger
+ * /api/teams/{teamId}:
+ *   put:
+ *     summary: Update an existing team
+ *     tags: [Teams]
+ *     security:
+ *       - ApiKeyAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: teamId
+ *         schema:
+ *           type: integer
+ *         required: true
+ *         description: ID of the team to update
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             properties:
+ *               name:
+ *                 type: string
+ *                 description: New team name (optional)
+ *               description:
+ *                 type: string
+ *                 description: New team description (optional)
+ *             # IMPORTANT: Password should NOT be part of this schema or example
+ *           example:
+ *             name: "Updated Team Name"
+ *             description: "Updated description."
+ *     responses:
+ *       200:
+ *         description: Team updated successfully
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Team' # Team schema without password
+ *       400:
+ *         description: Bad request (e.g., no fields to update)
+ *       404:
+ *         description: Team not found
+ *       500:
+ *         description: Server error
+ */
+router.put('/:teamId', (req, res) => {
+  const { teamId } = req.params;
+  const { name, description } = req.body;
+
+  const updates = [];
+  const params = [];
+
+  if (name !== undefined) { // Check for undefined to allow sending empty string
+    updates.push('name = ?');
+    params.push(name);
+  }
+
+  if (description !== undefined) { // Check for undefined to allow sending empty string
+    updates.push('description = ?');
+    params.push(description);
+  }
+
+  if (updates.length === 0) {
+    return res.status(400).json({ error: 'No update fields provided (name or description).' });
+  }
+
+  params.push(teamId); // Add teamId for the WHERE clause
+
+  const sql = `UPDATE teams SET ${updates.join(', ')} WHERE id = ?`;
+
+  db.run(sql, params, function(err) {
+    if (err) {
+      return res.status(500).json({ error: err.message });
+    }
+
+    if (this.changes === 0) {
+      return res.status(404).json({ error: 'Team not found' });
+    }
+
+    // Query the updated team to return it in the response
+    db.get('SELECT id, name, description, exportDate FROM teams WHERE id = ?', [teamId], (err, row) => {
+      if (err) {
+        return res.status(500).json({ error: err.message });
+      }
+      res.status(200).json(row); // row will not contain password due to the SELECT statement
+    });
+  });
+});
+
+/**
+ * @swagger
+ * /api/teams:
+ *   post:
+ *     summary: Create a new team
+ *     tags: [Teams]
+ *     security:
+ *       - ApiKeyAuth: []
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required:
+ *               - name
+ *               - password
+ *             properties:
+ *               name:
+ *                 type: string
+ *                 description: Team name
+ *               password:
+ *                 type: string
+ *                 format: password
+ *                 description: Team password
+ *               description:
+ *                 type: string
+ *                 description: Team description (optional)
+ *           example:
+ *             name: "New Awesome Team"
+ *             password: "securepassword123"
+ *             description: "This is a description for the new team."
+ *     responses:
+ *       201:
+ *         description: Team created successfully
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Team' # This should be the Team schema that does NOT expose password
+ *       400:
+ *         description: Bad request (e.g., missing name or password)
+ *       500:
+ *         description: Server error
+ */
+router.post('/', (req, res) => {
+  const { name, password, description } = req.body;
+
+  // Validation
+  if (!name || !password) {
+    return res.status(400).json({ error: 'Name and password are required' });
+  }
+
+  const saltRounds = 10;
+  bcrypt.hash(password, saltRounds, (err, hash) => {
+    if (err) {
+      return res.status(500).json({ error: 'Error hashing password' });
+    }
+
+    db.run('INSERT INTO teams (name, password, description, exportDate) VALUES (?, ?, ?, ?)', 
+      [name, hash, description, new Date().toISOString()], 
+      function(err) {
+        if (err) {
+          return res.status(500).json({ error: err.message });
+        }
+
+        // Query the newly created team
+        db.get('SELECT id, name, description, exportDate FROM teams WHERE id = ?', [this.lastID], (err, row) => {
+          if (err) {
+            return res.status(500).json({ error: err.message });
+          }
+          res.status(201).json({ id: row.id, name: row.name, description: row.description, exportDate: row.exportDate });
+        });
+      }
+    );
   });
 });
 

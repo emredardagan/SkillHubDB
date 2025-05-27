@@ -6,13 +6,19 @@
  *       type: object
  *       required:
  *         - name
+ *         - password
  *       properties:
  *         id:
  *           type: integer
  *           description: Team ID
+ *           readOnly: true
  *         name:
  *           type: string
  *           description: Team Name
+ *         password:
+ *           type: string
+ *           format: password
+ *           description: Team password (write-only)
  *       example:
  *         id: 1
  *         name: Tardis

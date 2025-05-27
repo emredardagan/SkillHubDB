@@ -93,4 +93,5 @@ const server = app.listen(PORT, HOST, () => {
   console.log(`API Documentation (network): http://<server-ip>:${PORT}/api-docs`);
 });
 
-module.exports = app; 
+// Export both app and server for testing purposes
+module.exports = { app, server };
