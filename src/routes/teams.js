@@ -1,6 +1,8 @@
 const express = require('express');
 const router = express.Router();
 const { db } = require('../config/db');
+const jwt = require('jsonwebtoken');
+const { JWT_SECRET } = require('../config/config');
 
 /**
  * @swagger
@@ -398,6 +400,389 @@ router.get('/:teamId/groups-and-skills', (req, res) => {
       });
       
       res.json({ groups: formattedGroups });
+    });
+  });
+});
+
+/**
+ * @swagger
+ * /api/teams/register:
+ *   post:
+ *     summary: Team registration service
+ *     description: Registers a new team with team name and password
+ *     tags: [Teams]
+ *     security:
+ *       - ApiKeyAuth: []
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required:
+ *               - teamName
+ *               - password
+ *             properties:
+ *               teamName:
+ *                 type: string
+ *                 description: Team name (must be unique)
+ *                 example: "Engineering Team"
+ *               password:
+ *                 type: string
+ *                 description: Team password
+ *                 example: "team123"
+ *               description:
+ *                 type: string
+ *                 description: Team description (optional)
+ *                 example: "Software development team"
+ *           example:
+ *             teamName: "Engineering Team"
+ *             password: "team123"
+ *             description: "Software development team"
+ *     responses:
+ *       201:
+ *         description: Team registered successfully
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success:
+ *                   type: boolean
+ *                   description: Registration success status
+ *                 message:
+ *                   type: string
+ *                   description: Success message
+ *                 team:
+ *                   type: object
+ *                   properties:
+ *                     id:
+ *                       type: integer
+ *                       description: Team ID
+ *                     name:
+ *                       type: string
+ *                       description: Team name
+ *                     description:
+ *                       type: string
+ *                       description: Team description
+ *                     exportDate:
+ *                       type: string
+ *                       format: date-time
+ *                       description: Registration date
+ *             example:
+ *               success: true
+ *               message: "Team registered successfully"
+ *               team:
+ *                 id: 2
+ *                 name: "Engineering Team"
+ *                 description: "Software development team"
+ *                 exportDate: "2024-12-31T10:00:00Z"
+ *       400:
+ *         description: Bad request - missing required fields
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success:
+ *                   type: boolean
+ *                 error:
+ *                   type: string
+ *             example:
+ *               success: false
+ *               error: "Team name and password are required"
+ *       409:
+ *         description: Conflict - team already exists
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success:
+ *                   type: boolean
+ *                 error:
+ *                   type: string
+ *             example:
+ *               success: false
+ *               error: "Team with this name already exists"
+ *       500:
+ *         description: Server error
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success:
+ *                   type: boolean
+ *                 error:
+ *                   type: string
+ *             example:
+ *               success: false
+ *               error: "Internal server error"
+ */
+router.post('/register', (req, res) => {
+  const { teamName, password, description } = req.body;
+  
+  // Validate required fields
+  if (!teamName || !password) {
+    return res.status(400).json({ 
+      success: false, 
+      error: 'Team name and password are required' 
+    });
+  }
+  
+  // Validate team name length and format
+  if (teamName.trim().length < 2) {
+    return res.status(400).json({ 
+      success: false, 
+      error: 'Team name must be at least 2 characters long' 
+    });
+  }
+  
+  // Validate password length
+  if (password.length < 3) {
+    return res.status(400).json({ 
+      success: false, 
+      error: 'Password must be at least 3 characters long' 
+    });
+  }
+  
+  // Check if team with this name already exists
+  db.get('SELECT id, name FROM teams WHERE name = ?', [teamName.trim()], (err, existingTeam) => {
+    if (err) {
+      return res.status(500).json({ 
+        success: false, 
+        error: 'Internal server error' 
+      });
+    }
+    
+    // If team already exists, return conflict error
+    if (existingTeam) {
+      return res.status(409).json({ 
+        success: false, 
+        error: 'Team with this name already exists' 
+      });
+    }
+    
+    // Create new team
+    const exportDate = new Date().toISOString();
+    const teamDescription = description ? description.trim() : null;
+    
+    db.run(
+      'INSERT INTO teams (name, description, password, exportDate) VALUES (?, ?, ?, ?)', 
+      [teamName.trim(), teamDescription, password, exportDate], 
+      function(err) {
+        if (err) {
+          return res.status(500).json({ 
+            success: false, 
+            error: 'Internal server error' 
+          });
+        }
+        
+        // Registration successful
+        res.status(201).json({
+          success: true,
+          message: 'Team registered successfully',
+          team: {
+            id: this.lastID,
+            name: teamName.trim(),
+            description: teamDescription || '',
+            exportDate: exportDate
+          }
+        });
+      }
+    );
+  });
+});
+
+/**
+ * @swagger
+ * /api/teams/login:
+ *   post:
+ *     summary: Team login service
+ *     description: Authenticates a team using team ID and password
+ *     tags: [Teams]
+ *     security:
+ *       - ApiKeyAuth: []
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required:
+ *               - teamId
+ *               - password
+ *             properties:
+ *               teamId:
+ *                 type: integer
+ *                 description: Team ID
+ *                 example: 1
+ *               password:
+ *                 type: string
+ *                 description: Team password
+ *                 example: "team123"
+ *           example:
+ *             teamId: 1
+ *             password: "team123"
+ *     responses:
+ *       200:
+ *         description: Login successful
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success:
+ *                   type: boolean
+ *                   description: Login success status
+ *                 message:
+ *                   type: string
+ *                   description: Success message
+ *                 token:
+ *                   type: string
+ *                   description: JWT authentication token
+ *                 team:
+ *                   type: object
+ *                   properties:
+ *                     id:
+ *                       type: integer
+ *                       description: Team ID
+ *                     name:
+ *                       type: string
+ *                       description: Team name
+ *                     description:
+ *                       type: string
+ *                       description: Team description
+ *             example:
+ *               success: true
+ *               message: "Login successful"
+ *               token: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+ *               team:
+ *                 id: 1
+ *                 name: "Engineering Team"
+ *                 description: "Software development team"
+ *       400:
+ *         description: Bad request - missing required fields
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success:
+ *                   type: boolean
+ *                 error:
+ *                   type: string
+ *             example:
+ *               success: false
+ *               error: "Team ID and password are required"
+ *       401:
+ *         description: Unauthorized - invalid credentials
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success:
+ *                   type: boolean
+ *                 error:
+ *                   type: string
+ *             example:
+ *               success: false
+ *               error: "Invalid team ID or password"
+ *       404:
+ *         description: Team not found
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success:
+ *                   type: boolean
+ *                 error:
+ *                   type: string
+ *             example:
+ *               success: false
+ *               error: "Team not found"
+ *       500:
+ *         description: Server error
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success:
+ *                   type: boolean
+ *                 error:
+ *                   type: string
+ *             example:
+ *               success: false
+ *               error: "Internal server error"
+ */
+router.post('/login', (req, res) => {
+  const { teamId, password } = req.body;
+  
+  // Validate required fields
+  if (!teamId || !password) {
+    return res.status(400).json({ 
+      success: false, 
+      error: 'Team ID and password are required' 
+    });
+  }
+  
+  // Query the database to find the team with the given ID
+  db.get('SELECT id, name, description, password FROM teams WHERE id = ?', [teamId], (err, team) => {
+    if (err) {
+      return res.status(500).json({ 
+        success: false, 
+        error: 'Internal server error' 
+      });
+    }
+    
+    // Check if team exists
+    if (!team) {
+      return res.status(404).json({ 
+        success: false, 
+        error: 'Team not found' 
+      });
+    }
+    
+    // Check if team has a password set
+    if (!team.password) {
+      return res.status(401).json({ 
+        success: false, 
+        error: 'Team password not set' 
+      });
+    }
+    
+    // Verify password
+    if (team.password !== password) {
+      return res.status(401).json({ 
+        success: false, 
+        error: 'Invalid team ID or password' 
+      });
+    }
+    
+    // Generate JWT token
+    const tokenPayload = {
+      teamId: team.id,
+      teamName: team.name
+    };
+    
+    const token = jwt.sign(tokenPayload, JWT_SECRET, { 
+      expiresIn: '24h' // Token expires in 24 hours
+    });
+    
+    // Login successful
+    res.status(200).json({
+      success: true,
+      message: 'Login successful',
+      token: token,
+      team: {
+        id: team.id,
+        name: team.name,
+        description: team.description || ''
+      }
     });
   });
 });

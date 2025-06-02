@@ -196,4 +196,127 @@
  *                     description:
  *                       type: string
  *                       description: Skill Description
+ *     TeamLoginRequest:
+ *       type: object
+ *       required:
+ *         - teamId
+ *         - password
+ *       properties:
+ *         teamId:
+ *           type: integer
+ *           description: Team ID
+ *           example: 1
+ *         password:
+ *           type: string
+ *           description: Team Password
+ *           example: "team123"
+ *     TeamLoginResponse:
+ *       type: object
+ *       properties:
+ *         success:
+ *           type: boolean
+ *           description: Login success status
+ *         message:
+ *           type: string
+ *           description: Success message
+ *         token:
+ *           type: string
+ *           description: JWT authentication token
+ *         team:
+ *           type: object
+ *           properties:
+ *             id:
+ *               type: integer
+ *               description: Team ID
+ *             name:
+ *               type: string
+ *               description: Team name
+ *             description:
+ *               type: string
+ *               description: Team description
+ *       example:
+ *         success: true
+ *         message: "Login successful"
+ *         token: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+ *         team:
+ *           id: 1
+ *           name: "Engineering Team"
+ *           description: "Software development team"
+ *     TeamLoginError:
+ *       type: object
+ *       properties:
+ *         success:
+ *           type: boolean
+ *           description: Login success status (always false for errors)
+ *         error:
+ *           type: string
+ *           description: Error message
+ *       example:
+ *         success: false
+ *         error: "Invalid team ID or password"
+ *     TeamRegisterRequest:
+ *       type: object
+ *       required:
+ *         - teamName
+ *         - password
+ *       properties:
+ *         teamName:
+ *           type: string
+ *           description: Team name (must be unique)
+ *           minLength: 2
+ *           example: "Engineering Team"
+ *         password:
+ *           type: string
+ *           description: Team password
+ *           minLength: 3
+ *           example: "team123"
+ *         description:
+ *           type: string
+ *           description: Team description (optional)
+ *           example: "Software development team"
+ *     TeamRegisterResponse:
+ *       type: object
+ *       properties:
+ *         success:
+ *           type: boolean
+ *           description: Registration success status
+ *         message:
+ *           type: string
+ *           description: Success message
+ *         team:
+ *           type: object
+ *           properties:
+ *             id:
+ *               type: integer
+ *               description: Team ID
+ *             name:
+ *               type: string
+ *               description: Team name
+ *             description:
+ *               type: string
+ *               description: Team description
+ *             exportDate:
+ *               type: string
+ *               format: date-time
+ *               description: Registration date
+ *       example:
+ *         success: true
+ *         message: "Team registered successfully"
+ *         team:
+ *           id: 2
+ *           name: "Engineering Team"
+ *           description: "Software development team"
+ *           exportDate: "2024-12-31T10:00:00Z"
+ *     TeamRegisterError:
+ *       type: object
+ *       properties:
+ *         success:
+ *           type: boolean
+ *           description: Registration success status (always false for errors)
+ *         error:
+ *           type: string
+ *           description: Error message
+ *       example:
+ *         success: false
+ *         error: "Team with this name already exists"
  */ 

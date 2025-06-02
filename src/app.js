@@ -5,6 +5,7 @@ const { PORT, HOST } = require('./config/config');
 const { db } = require('./config/db');
 const { swaggerDocs } = require('./swagger/swagger');
 const { apiKeyMiddleware } = require('./middlewares/auth');
+const { jwtAuthMiddleware } = require('./middlewares/jwtAuth');
 
 // Import routes
 const teamsRoutes = require('./routes/teams');
@@ -50,8 +51,18 @@ app.use(express.json());
 // Setup Swagger
 swaggerDocs(app);
 
-// API route protection
+// API route protection with API key (for all routes)
 app.use('/api', apiKeyMiddleware);
+
+// Conditional JWT middleware - skip for register and login
+app.use('/api', (req, res, next) => {
+  // Skip JWT authentication for register and login endpoints
+  if ((req.path === '/teams/register' || req.path === '/teams/login') && req.method === 'POST') {
+    return next();
+  }
+  // Apply JWT authentication for all other routes
+  return jwtAuthMiddleware(req, res, next);
+});
 
 // Routes
 app.use('/api/teams', teamsRoutes);
