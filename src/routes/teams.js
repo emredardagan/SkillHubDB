@@ -68,8 +68,6 @@ const { JWT_SECRET } = require('../config/config');
  *   get:
  *     summary: Lists all teams
  *     tags: [Teams]
- *     security:
- *       - ApiKeyAuth: []
  *     responses:
  *       200:
  *         description: List of teams
@@ -88,8 +86,6 @@ const { JWT_SECRET } = require('../config/config');
  *                   name: "Engineering Team"
  *                   description: "Software development team"
  *                   exportDate: "2024-03-20T10:00:00Z"
- *       401:
- *         description: Unauthorized access
  *       500:
  *         description: Server error
  */
@@ -101,7 +97,7 @@ router.get('/', (req, res) => {
     }
     
     // Teams exist, query them
-    db.all('SELECT id, name, description, exportDate, password FROM teams', (err, teams) => {
+    db.all('SELECT id, name, description, exportDate FROM teams', (err, teams) => {
       if (err) {
         return res.status(500).json({ error: err.message });
       }

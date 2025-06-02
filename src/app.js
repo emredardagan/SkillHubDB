@@ -51,13 +51,23 @@ app.use(express.json());
 // Setup Swagger
 swaggerDocs(app);
 
-// API route protection with API key (for all routes)
-app.use('/api', apiKeyMiddleware);
-
-// Conditional JWT middleware - skip for register and login
+// API route protection with API key (for all routes except GET /api/teams)
 app.use('/api', (req, res, next) => {
-  // Skip JWT authentication for register and login endpoints
+  // Skip API key authentication for GET /api/teams (but not sub-routes)
+  if (req.path === '/teams' && req.method === 'GET') {
+    return next();
+  }
+  // Apply API key authentication for all other routes
+  return apiKeyMiddleware(req, res, next);
+});
+
+// Conditional JWT middleware - skip for register, login, and GET /api/teams
+app.use('/api', (req, res, next) => {
+  // Skip JWT authentication for register, login endpoints, and GET /api/teams
   if ((req.path === '/teams/register' || req.path === '/teams/login') && req.method === 'POST') {
+    return next();
+  }
+  if (req.path === '/teams' && req.method === 'GET') {
     return next();
   }
   // Apply JWT authentication for all other routes
