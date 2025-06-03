@@ -407,8 +407,6 @@ router.get('/:teamId/groups-and-skills', (req, res) => {
  *     summary: Team registration service
  *     description: Registers a new team with team name and password
  *     tags: [Teams]
- *     security:
- *       - ApiKeyAuth: []
  *     requestBody:
  *       required: true
  *       content:
@@ -598,8 +596,6 @@ router.post('/register', (req, res) => {
  *     summary: Team login service
  *     description: Authenticates a team using team ID and password
  *     tags: [Teams]
- *     security:
- *       - ApiKeyAuth: []
  *     requestBody:
  *       required: true
  *       content:

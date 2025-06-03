@@ -57,6 +57,14 @@ app.use('/api', (req, res, next) => {
   if (req.path === '/teams' && req.method === 'GET') {
     return next();
   }
+  // Skip API key authentication for teams/register endpoint
+  if (req.path === '/teams/register' && req.method === 'POST') {
+    return next();
+  }
+  // Skip API key authentication for teams/login endpoint
+  if (req.path === '/teams/login' && req.method === 'POST') {
+    return next();
+  }
   // Apply API key authentication for all other routes
   return apiKeyMiddleware(req, res, next);
 });
