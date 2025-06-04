@@ -111,16 +111,11 @@ async function importData(data) {
           // Function to add skill groups and employees
           const addGroupsAndEmployees = () => {
             // 2. Add groups
-            const groupPromises = data.groups.map(group => {
+            const groupPromises = data.groups.map((group, index) => {
               return new Promise((resolveGroup, rejectGroup) => {
-                // Parse group id to integer
-                const groupId = parseInt(group.id);
+                // Use indices array if available, otherwise use index + 1
+                const groupId = group.indices && group.indices.length > 0 ? group.indices[0] : (index + 1);
                 
-                if (isNaN(groupId)) {
-                  rejectGroup(new Error('Invalid group id: must be a number'));
-                  return;
-                }
-
                 db.run(
                   'INSERT OR IGNORE INTO skill_groups (id, name, short_name, has_average) VALUES (?, ?, ?, ?)',
                   [groupId, group.name, group.shortName, group.hasAverage ? 1 : 0],
@@ -131,17 +126,22 @@ async function importData(data) {
                     }
 
                     // Add skills for this group
-                    const skillPromises = group.skills.map(skill => {
-                      // Find skill description from the data
+                    const skillPromises = group.skills.map((skill, skillIndex) => {
+                      // Generate skill ID based on group and skill index
+                      const skillId = groupId * 1000 + skillIndex + 1;
                       const skillDescription = skill.description || '';
-                      return addSkill(parseInt(skill.id), skill.name, groupId, skillDescription);
+                      return addSkill(skillId, skill.name, groupId, skillDescription);
                     });
 
                     Promise.all(skillPromises)
                       .then(() => {
                         resolveGroup({ 
                           id: groupId,
-                          name: group.name 
+                          name: group.name,
+                          skills: group.skills.map((skill, skillIndex) => ({
+                            ...skill,
+                            id: groupId * 1000 + skillIndex + 1
+                          }))
                         });
                       })
                       .catch(rejectGroup);
@@ -152,69 +152,66 @@ async function importData(data) {
 
             Promise.all(groupPromises)
               .then(groups => {
-                // Group name -> group ID mapping
-                const groupMap = groups.reduce((map, group) => {
-                  map[group.name] = group.id;
-                  return map;
-                }, {});
+                // Create skill name to ID mapping
+                const skillMap = {};
+                groups.forEach(group => {
+                  group.skills.forEach(skill => {
+                    skillMap[skill.name] = skill.id;
+                  });
+                });
 
                 // 3. Add employees and skills
-                const employeePromises = data.employees.map(employee => {
+                const employeePromises = data.employees.map((employee, employeeIndex) => {
                   return new Promise((resolveEmployee, rejectEmployee) => {
+                    // Generate employee ID
+                    const employeeId = employeeIndex + 1;
+                    
                     // Add employee
                     db.run(
                       'INSERT INTO employees (id, name, team_id, email, position, password) VALUES (?, ?, ?, ?, ?, ?)',
-                      [employee.id, employee.name, teamId, employee.email, employee.position, employee.password || null],
+                      [employeeId, employee.name, teamId, employee.email, employee.position, employee.password || null],
                       function(err) {
                         if (err) {
                           rejectEmployee(err);
                           return;
                         }
 
-                        const employeeId = this.lastID;
+                        const dbEmployeeId = this.lastID;
 
                         // All promises for skills
                         const skillPromises = employee.skills.map(skillData => {
                           return new Promise((resolveSkill, rejectSkill) => {
-                            // Parse skillId to integer
-                            const skillId = parseInt(skillData.skillId);
+                            // Find skill ID by name
+                            const skillId = skillMap[skillData.skillName];
                             
-                            if (isNaN(skillId)) {
-                              rejectSkill(new Error('Invalid skillId: must be a number'));
+                            if (!skillId) {
+                              rejectSkill(new Error(`Skill not found: ${skillData.skillName}`));
                               return;
                             }
 
-                            // Get existing skill to update
-                            db.get('SELECT id, name, description FROM skills WHERE id = ?', [skillId], (err, skill) => {
-                              if (err) {
-                                rejectSkill(err);
-                                return;
-                              }
-
-                              if (skill && skillData.description) {
-                                // Update skill description
-                                db.run(
-                                  'UPDATE skills SET description = ? WHERE id = ?',
-                                  [skillData.description, skillId],
-                                  err => {
-                                    if (err) {
-                                      rejectSkill(err);
-                                      return;
-                                    }
-                                    
-                                    // After updating description, add employee-skill relationship
-                                    addEmployeeSkill(employeeId, skillId, skillData.score, skillData.selfScore)
-                                      .then(resolveSkill)
-                                      .catch(rejectSkill);
+                            // Update skill description if provided
+                            if (skillData.description) {
+                              db.run(
+                                'UPDATE skills SET description = ? WHERE id = ?',
+                                [skillData.description, skillId],
+                                err => {
+                                  if (err) {
+                                    rejectSkill(err);
+                                    return;
                                   }
-                                );
-                              } else {
-                                // Just add employee-skill relationship if no description update needed
-                                addEmployeeSkill(employeeId, skillId, skillData.score, skillData.selfScore)
-                                  .then(resolveSkill)
-                                  .catch(rejectSkill);
-                              }
-                            });
+                                  
+                                  // Add employee-skill relationship
+                                  addEmployeeSkill(dbEmployeeId, skillId, skillData.rating, skillData.rating)
+                                    .then(resolveSkill)
+                                    .catch(rejectSkill);
+                                }
+                              );
+                            } else {
+                              // Just add employee-skill relationship
+                              addEmployeeSkill(dbEmployeeId, skillId, skillData.rating, skillData.rating)
+                                .then(resolveSkill)
+                                .catch(rejectSkill);
+                            }
                           });
                         });
 
@@ -250,9 +247,23 @@ async function importData(data) {
           // If team exists, use its ID
           if (teamExists) {
             teamId = team.id;
-            // Update the exportDate if it exists in the data
+            // Update the exportDate and description if they exist in the data
+            const updateFields = [];
+            const updateValues = [];
+            
             if (data.exportDate) {
-              db.run('UPDATE teams SET exportDate = ? WHERE id = ?', [data.exportDate, teamId], (err) => {
+              updateFields.push('exportDate = ?');
+              updateValues.push(data.exportDate);
+            }
+            
+            if (data.teamDescription !== undefined) {
+              updateFields.push('description = ?');
+              updateValues.push(data.teamDescription);
+            }
+            
+            if (updateFields.length > 0) {
+              updateValues.push(teamId);
+              db.run(`UPDATE teams SET ${updateFields.join(', ')} WHERE id = ?`, updateValues, (err) => {
                 if (err) {
                   db.run('ROLLBACK');
                   reject(err);
@@ -266,8 +277,9 @@ async function importData(data) {
           } else {
             // Create a new team
             const exportDate = data.exportDate || null;
+            const teamDescription = data.teamDescription || null;
             const teamPassword = data.teamPassword || null;
-            db.run('INSERT INTO teams (name, exportDate, password) VALUES (?, ?, ?)', [data.teamName, exportDate, teamPassword], function(err) {
+            db.run('INSERT INTO teams (name, description, exportDate, password) VALUES (?, ?, ?, ?)', [data.teamName, teamDescription, exportDate, teamPassword], function(err) {
               if (err) {
                 db.run('ROLLBACK');
                 reject(err);

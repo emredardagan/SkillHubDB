@@ -1,0 +1,63 @@
+{
+  "teamName": "Tardis",
+  "teamDescription": "",
+  "exportDate": "2025-06-04T08:09:13.362Z",
+  "employees": [
+    {
+      "name": "emre dar",
+      "email": "emre.dar@depixen.com",
+      "position": "lead",
+      "password": "7f8aef0e",
+      "skills": [
+        {
+          "skillName": "rec",
+          "groupName": "aad",
+          "rating": 0,
+          "description": "das"
+        },
+        {
+          "skillName": "cced",
+          "groupName": "aad",
+          "rating": 7,
+          "description": "sada asdas a"
+        },
+        {
+          "skillName": "aa",
+          "groupName": "Bağımsız Beceriler",
+          "rating": 9,
+          "description": "vvasc s as as asassss"
+        }
+      ]
+    }
+  ],
+  "groups": [
+    {
+      "name": "aad",
+      "shortName": "aad",
+      "hasAverage": true,
+      "skills": [
+        {
+          "name": "rec",
+          "description": "das"
+        },
+        {
+          "name": "cced",
+          "description": "sada asdas a"
+        }
+      ],
+      "indices": [0, 1]
+    },
+    {
+      "name": "Bağımsız Beceriler",
+      "shortName": "Independent Ski",
+      "hasAverage": false,
+      "skills": [
+        {
+          "name": "aa",
+          "description": "vvasc s as as asassss"
+        }
+      ],
+      "indices": [1000]
+    }
+  ]
+} 
