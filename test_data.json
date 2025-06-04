@@ -13,19 +13,22 @@
           "skillName": "rec",
           "groupName": "aad",
           "rating": 0,
-          "description": "das"
+          "description": "das",
+          "explanation": "Bu yetenek hakkında detaylı açıklama"
         },
         {
           "skillName": "cced",
           "groupName": "aad",
           "rating": 7,
-          "description": "sada asdas a"
+          "description": "sada asdas a",
+          "explanation": "İleri seviye beceri açıklaması"
         },
         {
           "skillName": "aa",
           "groupName": "Bağımsız Beceriler",
           "rating": 9,
-          "description": "vvasc s as as asassss"
+          "description": "vvasc s as as asassss",
+          "explanation": "Mükemmel seviye yetenek açıklaması"
         }
       ]
     }
@@ -38,11 +41,13 @@
       "skills": [
         {
           "name": "rec",
-          "description": "das"
+          "description": "das",
+          "explanation": "Bu yetenek hakkında detaylı açıklama"
         },
         {
           "name": "cced",
-          "description": "sada asdas a"
+          "description": "sada asdas a",
+          "explanation": "İleri seviye beceri açıklaması"
         }
       ],
       "indices": [0, 1]
@@ -54,7 +59,8 @@
       "skills": [
         {
           "name": "aa",
-          "description": "vvasc s as as asassss"
+          "description": "vvasc s as as asassss",
+          "explanation": "Mükemmel seviye yetenek açıklaması"
         }
       ],
       "indices": [1000]

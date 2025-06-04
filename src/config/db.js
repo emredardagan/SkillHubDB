@@ -85,6 +85,7 @@ db.serialize(() => {
       skill_id INTEGER,
       score REAL,
       selfScore REAL,
+      explanation TEXT,
       PRIMARY KEY (employee_id, skill_id),
       FOREIGN KEY (employee_id) REFERENCES employees(id),
       FOREIGN KEY (skill_id) REFERENCES skills(id)

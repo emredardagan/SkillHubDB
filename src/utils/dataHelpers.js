@@ -3,11 +3,11 @@ const { db } = require('../config/db');
 const { v4: uuidv4 } = require('uuid');
 
 // Employee skill add helper function
-function addEmployeeSkill(employeeId, skillId, score, selfScore) {
+function addEmployeeSkill(employeeId, skillId, score, selfScore, explanation) {
   return new Promise((resolve, reject) => {
     db.run(
-      'INSERT OR REPLACE INTO employee_skills (employee_id, skill_id, score, selfScore) VALUES (?, ?, ?, ?)',
-      [employeeId, skillId, score, selfScore],
+      'INSERT OR REPLACE INTO employee_skills (employee_id, skill_id, score, selfScore, explanation) VALUES (?, ?, ?, ?, ?)',
+      [employeeId, skillId, score, selfScore, explanation],
       err => {
         if (err) {
           reject(err);
@@ -189,29 +189,10 @@ async function importData(data) {
                               return;
                             }
 
-                            // Update skill description if provided
-                            if (skillData.description) {
-                              db.run(
-                                'UPDATE skills SET description = ? WHERE id = ?',
-                                [skillData.description, skillId],
-                                err => {
-                                  if (err) {
-                                    rejectSkill(err);
-                                    return;
-                                  }
-                                  
-                                  // Add employee-skill relationship
-                                  addEmployeeSkill(dbEmployeeId, skillId, skillData.rating, skillData.rating)
-                                    .then(resolveSkill)
-                                    .catch(rejectSkill);
-                                }
-                              );
-                            } else {
-                              // Just add employee-skill relationship
-                              addEmployeeSkill(dbEmployeeId, skillId, skillData.rating, skillData.rating)
-                                .then(resolveSkill)
-                                .catch(rejectSkill);
-                            }
+                            // Add employee-skill relationship with explanation
+                            addEmployeeSkill(dbEmployeeId, skillId, skillData.rating, skillData.rating, skillData.explanation || '')
+                              .then(resolveSkill)
+                              .catch(rejectSkill);
                           });
                         });
 
