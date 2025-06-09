@@ -5,17 +5,46 @@ const { v4: uuidv4 } = require('uuid');
 // Employee skill add helper function
 function addEmployeeSkill(employeeId, skillId, score, selfScore, explanation) {
   return new Promise((resolve, reject) => {
-    db.run(
-      'INSERT OR REPLACE INTO employee_skills (employee_id, skill_id, score, selfScore, explanation) VALUES (?, ?, ?, ?, ?)',
-      [employeeId, skillId, score, selfScore, explanation],
-      err => {
-        if (err) {
-          reject(err);
-        } else {
-          resolve();
+    if (selfScore === null) {
+      // If selfScore is null, preserve existing selfScore or set to null for new records
+      db.get(
+        'SELECT selfScore FROM employee_skills WHERE employee_id = ? AND skill_id = ?',
+        [employeeId, skillId],
+        (err, existing) => {
+          if (err) {
+            reject(err);
+            return;
+          }
+          
+          const preservedSelfScore = existing ? existing.selfScore : null;
+          
+          db.run(
+            'INSERT OR REPLACE INTO employee_skills (employee_id, skill_id, score, selfScore, explanation) VALUES (?, ?, ?, ?, ?)',
+            [employeeId, skillId, score, preservedSelfScore, explanation],
+            err => {
+              if (err) {
+                reject(err);
+              } else {
+                resolve();
+              }
+            }
+          );
         }
-      }
-    );
+      );
+    } else {
+      // If selfScore is provided, use it
+      db.run(
+        'INSERT OR REPLACE INTO employee_skills (employee_id, skill_id, score, selfScore, explanation) VALUES (?, ?, ?, ?, ?)',
+        [employeeId, skillId, score, selfScore, explanation],
+        err => {
+          if (err) {
+            reject(err);
+          } else {
+            resolve();
+          }
+        }
+      );
+    }
   });
 }
 
@@ -190,7 +219,8 @@ async function importData(data) {
                             }
 
                             // Add employee-skill relationship with explanation
-                            addEmployeeSkill(dbEmployeeId, skillId, skillData.rating, skillData.rating, skillData.explanation || '')
+                            // Only update score, keep existing selfScore or set to null for new records
+                            addEmployeeSkill(dbEmployeeId, skillId, skillData.rating, null, skillData.explanation || '')
                               .then(resolveSkill)
                               .catch(rejectSkill);
                           });

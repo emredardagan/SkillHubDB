@@ -372,9 +372,13 @@ router.get('/:teamId/groups-and-skills', (req, res) => {
         ) as skills
       FROM skill_groups sg
       LEFT JOIN skills s ON sg.id = s.group_id
-      LEFT JOIN employee_skills es ON s.id = es.skill_id
-      LEFT JOIN employees e ON es.employee_id = e.id
-      WHERE e.team_id = ?
+      WHERE sg.id IN (
+        SELECT DISTINCT s2.group_id 
+        FROM skills s2
+        JOIN employee_skills es2 ON s2.id = es2.skill_id
+        JOIN employees e2 ON es2.employee_id = e2.id
+        WHERE e2.team_id = ?
+      )
       GROUP BY sg.id, sg.name
     `, [teamId], (err, groups) => {
       if (err) {
