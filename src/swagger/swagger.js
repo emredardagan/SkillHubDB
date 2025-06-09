@@ -32,14 +32,16 @@ const swaggerOptions = {
           type: 'apiKey',
           in: 'header',
           name: 'x-api-key',
+          description: 'API Key for basic authentication'
+        },
+        BearerAuth: {
+          type: 'http',
+          scheme: 'bearer',
+          bearerFormat: 'JWT',
+          description: 'JWT Bearer token for authenticated endpoints'
         },
       },
     },
-    security: [
-      {
-        ApiKeyAuth: [],
-      },
-    ],
   },
   apis: [
     path.join(__dirname, '../routes/employees.js'),
@@ -52,7 +54,7 @@ const swaggerSpec = swaggerJsdoc(swaggerOptions);
 
 const swaggerDocs = (app) => {
   app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec, {
-    customCss: '.swagger-ui .topbar { display: none } .swagger-ui .info .title { display: flex; flex-direction: column; } .swagger-ui .info .title:after { content: "Note: Don\'t forget to add API Key."; font-size: 14px; font-weight: normal; background: #f0f8ff; padding: 10px; margin: 10px 0; border-radius: 5px; border: 1px solid #add8e6; }',
+    customCss: '.swagger-ui .topbar { display: none } .swagger-ui .info .title { display: flex; flex-direction: column; } .swagger-ui .info .title:after { content: "Note: Most endpoints require both API Key (x-api-key header) and JWT Bearer token. Use /api/teams/login to get a JWT token, then click \'Authorize\' button to set both API Key and Bearer token."; font-size: 14px; font-weight: normal; background: #f0f8ff; padding: 10px; margin: 10px 0; border-radius: 5px; border: 1px solid #add8e6; }',
     customSiteTitle: "SkillHubDB API Documentation",
     swaggerOptions: {
       persistAuthorization: true,

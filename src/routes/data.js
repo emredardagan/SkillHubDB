@@ -107,6 +107,7 @@ const { importData, getJsonData } = require('../utils/dataHelpers');
  *     tags: [Data]
  *     security:
  *       - ApiKeyAuth: []
+ *         BearerAuth: []
  *     requestBody:
  *       required: true
  *       content:
@@ -176,6 +177,7 @@ router.post('/save', (req, res) => {
  *     tags: [Data]
  *     security:
  *       - ApiKeyAuth: []
+ *         BearerAuth: []
  *     responses:
  *       200:
  *         description: Database reset successfully
@@ -240,6 +242,7 @@ router.post('/reset', (req, res) => {
  *     tags: [Data]
  *     security:
  *       - ApiKeyAuth: []
+ *         BearerAuth: []
  *     responses:
  *       200:
  *         description: Database schema updated successfully
@@ -277,6 +280,7 @@ router.post('/update-schema', (req, res) => {
  *     tags: [Data]
  *     security:
  *       - ApiKeyAuth: []
+ *         BearerAuth: []
  *     parameters:
  *       - in: path
  *         name: teamId

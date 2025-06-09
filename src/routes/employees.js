@@ -62,6 +62,7 @@ const { v4: uuidv4 } = require('uuid');
  *     tags: [Employee]
  *     security:
  *       - ApiKeyAuth: []
+ *         BearerAuth: []
  *     responses:
  *       200:
  *         description: List of all employees
@@ -120,6 +121,7 @@ router.get('/all', (req, res) => {
  *     tags: [Employee]
  *     security:
  *       - ApiKeyAuth: []
+ *         BearerAuth: []
  *     requestBody:
  *       required: true
  *       content:
@@ -196,6 +198,7 @@ router.post('/team', (req, res) => {
  *     tags: [Employee]
  *     security:
  *       - ApiKeyAuth: []
+ *         BearerAuth: []
  *     requestBody:
  *       required: true
  *       content:
@@ -325,6 +328,7 @@ router.post('/skills', (req, res) => {
  *     tags: [Employee]
  *     security:
  *       - ApiKeyAuth: []
+ *         BearerAuth: []
  *     requestBody:
  *       required: true
  *       content:
@@ -439,6 +443,7 @@ router.post('/skills-with-scores', (req, res) => {
  *     tags: [Employee]
  *     security:
  *       - ApiKeyAuth: []
+ *         BearerAuth: []
  *     requestBody:
  *       required: true
  *       content:
@@ -523,6 +528,7 @@ router.post('/', (req, res) => {
  *     tags: [Employee]
  *     security:
  *       - ApiKeyAuth: []
+ *         BearerAuth: []
  *     parameters:
  *       - in: path
  *         name: id

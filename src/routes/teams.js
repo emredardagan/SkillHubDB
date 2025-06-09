@@ -113,8 +113,6 @@ router.get('/', (req, res) => {
  *   get:
  *     summary: Get all employees of a team
  *     tags: [Teams]
- *     security:
- *       - ApiKeyAuth: []
  *     parameters:
  *       - in: path
  *         name: teamId
@@ -201,6 +199,7 @@ router.get('/:teamId/employees', (req, res) => {
  *     tags: [Teams]
  *     security:
  *       - ApiKeyAuth: []
+ *         BearerAuth: []
  *     parameters:
  *       - in: path
  *         name: teamId
@@ -296,6 +295,7 @@ router.get('/:teamId/employees-with-password', (req, res) => {
  *     tags: [Teams]
  *     security:
  *       - ApiKeyAuth: []
+ *         BearerAuth: []
  *     parameters:
  *       - in: path
  *         name: teamId
