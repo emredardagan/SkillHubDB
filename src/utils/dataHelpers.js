@@ -2,25 +2,37 @@ const fs = require('fs');
 const { db } = require('../config/db');
 const { v4: uuidv4 } = require('uuid');
 
-// Employee skill add helper function
+// Add employee skill helper function
 function addEmployeeSkill(employeeId, skillId, score, selfScore, explanation) {
   return new Promise((resolve, reject) => {
-    if (selfScore === null) {
-      // If selfScore is null, preserve existing selfScore or set to null for new records
-      db.get(
-        'SELECT selfScore FROM employee_skills WHERE employee_id = ? AND skill_id = ?',
-        [employeeId, skillId],
-        (err, existing) => {
-          if (err) {
-            reject(err);
-            return;
-          }
-          
-          const preservedSelfScore = existing ? existing.selfScore : null;
-          
+    // Check if the employee-skill relationship already exists
+    db.get(
+      'SELECT * FROM employee_skills WHERE employee_id = ? AND skill_id = ?',
+      [employeeId, skillId],
+      (err, existingRecord) => {
+        if (err) {
+          reject(err);
+          return;
+        }
+
+        if (existingRecord) {
+          // Update existing record
           db.run(
-            'INSERT OR REPLACE INTO employee_skills (employee_id, skill_id, score, selfScore, explanation) VALUES (?, ?, ?, ?, ?)',
-            [employeeId, skillId, score, preservedSelfScore, explanation],
+            'UPDATE employee_skills SET score = ?, selfScore = ?, explanation = ? WHERE employee_id = ? AND skill_id = ?',
+            [score, selfScore, explanation, employeeId, skillId],
+            err => {
+              if (err) {
+                reject(err);
+              } else {
+                resolve();
+              }
+            }
+          );
+        } else {
+          // Insert new record
+          db.run(
+            'INSERT INTO employee_skills (employee_id, skill_id, score, selfScore, explanation) VALUES (?, ?, ?, ?, ?)',
+            [employeeId, skillId, score, selfScore, explanation],
             err => {
               if (err) {
                 reject(err);
@@ -30,52 +42,60 @@ function addEmployeeSkill(employeeId, skillId, score, selfScore, explanation) {
             }
           );
         }
-      );
-    } else {
-      // If selfScore is provided, use it
-      db.run(
-        'INSERT OR REPLACE INTO employee_skills (employee_id, skill_id, score, selfScore, explanation) VALUES (?, ?, ?, ?, ?)',
-        [employeeId, skillId, score, selfScore, explanation],
-        err => {
-          if (err) {
-            reject(err);
-          } else {
-            resolve();
-          }
-        }
-      );
-    }
+      }
+    );
   });
 }
 
-// Add skill helper function
-function addSkill(skillId, skillName, groupId, description) {
+// Add or get skill group helper function
+function addOrGetSkillGroup(groupName, shortName, hasAverage) {
   return new Promise((resolve, reject) => {
-    // First check if skill exists
-    db.get('SELECT id, name, description FROM skills WHERE id = ?', [skillId], (err, skill) => {
+    // Check if group already exists
+    db.get('SELECT id FROM skill_groups WHERE name = ?', [groupName], (err, existingGroup) => {
       if (err) {
         reject(err);
         return;
       }
-
-      if (skill) {
-        // Skill exists, update its name and description
+      
+      if (existingGroup) {
+        // Group exists, return its ID
+        resolve(existingGroup.id);
+      } else {
+        // Create new group
         db.run(
-          'UPDATE skills SET name = ?, description = ?, group_id = ? WHERE id = ?',
-          [skillName, description, groupId, skillId],
-          err => {
+          'INSERT INTO skill_groups (name, short_name, has_average) VALUES (?, ?, ?)',
+          [groupName, shortName, hasAverage ? 1 : 0],
+          function(err) {
             if (err) {
               reject(err);
             } else {
-              resolve(skillId);
+              resolve(this.lastID);
             }
           }
         );
+      }
+    });
+  });
+}
+
+// Add or get skill helper function
+function addOrGetSkill(skillName, groupId, description) {
+  return new Promise((resolve, reject) => {
+    // Check if skill already exists in this group
+    db.get('SELECT id FROM skills WHERE name = ? AND group_id = ?', [skillName, groupId], (err, existingSkill) => {
+      if (err) {
+        reject(err);
+        return;
+      }
+      
+      if (existingSkill) {
+        // Skill exists, return its ID
+        resolve(existingSkill.id);
       } else {
-        // Insert new skill
+        // Create new skill
         db.run(
-          'INSERT INTO skills (id, name, group_id, description) VALUES (?, ?, ?, ?)',
-          [skillId, skillName, groupId, description],
+          'INSERT INTO skills (name, group_id, description) VALUES (?, ?, ?)',
+          [skillName, groupId, description],
           function(err) {
             if (err) {
               reject(err);
@@ -138,121 +158,62 @@ async function importData(data) {
           };
 
           // Function to add skill groups and employees
-          const addGroupsAndEmployees = () => {
-            // 2. Add groups
-            const groupPromises = data.groups.map((group, index) => {
-              return new Promise((resolveGroup, rejectGroup) => {
-                // Use indices array if available, otherwise use index + 1
-                const groupId = group.indices && group.indices.length > 0 ? group.indices[0] : (index + 1);
+          const addGroupsAndEmployees = async () => {
+            try {
+              // 1. Process groups and skills first
+              const skillMap = {}; // Map skill names to IDs
+              
+              for (const group of data.groups) {
+                const groupId = await addOrGetSkillGroup(group.name, group.shortName, group.hasAverage);
                 
-                db.run(
-                  'INSERT OR IGNORE INTO skill_groups (id, name, short_name, has_average) VALUES (?, ?, ?, ?)',
-                  [groupId, group.name, group.shortName, group.hasAverage ? 1 : 0],
-                  function(err) {
-                    if (err) {
-                      rejectGroup(err);
-                      return;
-                    }
+                for (const skill of group.skills) {
+                  const skillId = await addOrGetSkill(skill.name, groupId, skill.description || '');
+                  skillMap[skill.name] = skillId;
+                }
+              }
 
-                    // Add skills for this group
-                    const skillPromises = group.skills.map((skill, skillIndex) => {
-                      // Generate skill ID based on group and skill index
-                      const skillId = groupId * 1000 + skillIndex + 1;
-                      const skillDescription = skill.description || '';
-                      return addSkill(skillId, skill.name, groupId, skillDescription);
-                    });
-
-                    Promise.all(skillPromises)
-                      .then(() => {
-                        resolveGroup({ 
-                          id: groupId,
-                          name: group.name,
-                          skills: group.skills.map((skill, skillIndex) => ({
-                            ...skill,
-                            id: groupId * 1000 + skillIndex + 1
-                          }))
-                        });
-                      })
-                      .catch(rejectGroup);
-                  }
-                );
-              });
-            });
-
-            Promise.all(groupPromises)
-              .then(groups => {
-                // Create skill name to ID mapping
-                const skillMap = {};
-                groups.forEach(group => {
-                  group.skills.forEach(skill => {
-                    skillMap[skill.name] = skill.id;
-                  });
-                });
-
-                // 3. Add employees and skills
-                const employeePromises = data.employees.map((employee, employeeIndex) => {
-                  return new Promise((resolveEmployee, rejectEmployee) => {
-                    // Generate employee ID
-                    const employeeId = employeeIndex + 1;
-                    
-                    // Add employee
-                    db.run(
-                      'INSERT INTO employees (id, name, team_id, email, position, password) VALUES (?, ?, ?, ?, ?, ?)',
-                      [employeeId, employee.name, teamId, employee.email, employee.position, employee.password || null],
-                      function(err) {
-                        if (err) {
-                          rejectEmployee(err);
-                          return;
-                        }
-
-                        const dbEmployeeId = this.lastID;
-
-                        // All promises for skills
-                        const skillPromises = employee.skills.map(skillData => {
-                          return new Promise((resolveSkill, rejectSkill) => {
-                            // Find skill ID by name
-                            const skillId = skillMap[skillData.skillName];
-                            
-                            if (!skillId) {
-                              rejectSkill(new Error(`Skill not found: ${skillData.skillName}`));
-                              return;
-                            }
-
-                            // Add employee-skill relationship with explanation
-                            // Only update score, keep existing selfScore or set to null for new records
-                            addEmployeeSkill(dbEmployeeId, skillId, skillData.rating, null, skillData.explanation || '')
-                              .then(resolveSkill)
-                              .catch(rejectSkill);
-                          });
-                        });
-
-                        Promise.all(skillPromises)
-                          .then(() => resolveEmployee())
-                          .catch(rejectEmployee);
-                      }
-                    );
-                  });
-                });
-
-                Promise.all(employeePromises)
-                  .then(() => {
-                    db.run('COMMIT', err => {
+              // 2. Process employees
+              for (const employee of data.employees) {
+                // Add employee (auto-increment ID)
+                const employeeId = await new Promise((resolve, reject) => {
+                  db.run(
+                    'INSERT INTO employees (name, team_id, email, position, password) VALUES (?, ?, ?, ?, ?)',
+                    [employee.name, teamId, employee.email, employee.position, employee.password || null],
+                    function(err) {
                       if (err) {
                         reject(err);
                       } else {
-                        resolve({ isUpdate: teamExists });
+                        resolve(this.lastID);
                       }
-                    });
-                  })
-                  .catch(err => {
-                    db.run('ROLLBACK');
-                    reject(err);
-                  });
-              })
-              .catch(err => {
-                db.run('ROLLBACK');
-                reject(err);
+                    }
+                  );
+                });
+
+                // Add employee skills
+                for (const skillData of employee.skills) {
+                  const skillId = skillMap[skillData.skillName];
+                  
+                  if (!skillId) {
+                    throw new Error(`Skill not found: ${skillData.skillName}`);
+                  }
+
+                  await addEmployeeSkill(employeeId, skillId, skillData.rating, null, skillData.explanation || '');
+                }
+              }
+
+              // Commit transaction
+              db.run('COMMIT', err => {
+                if (err) {
+                  reject(err);
+                } else {
+                  resolve({ isUpdate: teamExists });
+                }
               });
+
+            } catch (err) {
+              db.run('ROLLBACK');
+              reject(err);
+            }
           };
 
           // If team exists, use its ID

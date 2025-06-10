@@ -1,6 +1,8 @@
 const sqlite3 = require('sqlite3').verbose();
 const path = require('path');
 const fs = require('fs');
+const crypto = require('crypto');
+const { v4: uuidv4 } = require('uuid');
 const { API_KEY } = require('./config');
 
 // Define DB path
@@ -8,6 +10,53 @@ const DB_PATH = path.join(__dirname, '../../database.db');
 
 // Create or open the database
 const db = new sqlite3.Database(DB_PATH);
+
+// Default admin team configuration
+const DEFAULT_ADMIN_TEAM = {
+  name: 'System Admin',
+  description: 'Default system administrator team - Cannot be deleted',
+  password: 'SkillHub2024!Admin#Secure$Pass' // Secure default password
+};
+
+// Function to create default admin team
+function createDefaultAdminTeam() {
+  return new Promise((resolve, reject) => {
+    // Check if admin team already exists
+    db.get('SELECT id FROM teams WHERE name = ?', [DEFAULT_ADMIN_TEAM.name], (err, existingTeam) => {
+      if (err) {
+        console.error('Error checking for existing admin team:', err.message);
+        reject(err);
+        return;
+      }
+      
+      // If admin team doesn't exist, create it
+      if (!existingTeam) {
+        const exportDate = new Date().toISOString();
+        
+        db.run(
+          'INSERT INTO teams (name, description, password, exportDate) VALUES (?, ?, ?, ?)',
+          [DEFAULT_ADMIN_TEAM.name, DEFAULT_ADMIN_TEAM.description, DEFAULT_ADMIN_TEAM.password, exportDate],
+          function(err) {
+            if (err) {
+              console.error('Error creating default admin team:', err.message);
+              reject(err);
+              return;
+            }
+            
+            console.log(`✅ Default admin team created successfully with ID: ${this.lastID}`);
+            console.log(`📋 Admin Team Name: ${DEFAULT_ADMIN_TEAM.name}`);
+            console.log(`🔐 Admin Team Password: ${DEFAULT_ADMIN_TEAM.password}`);
+            console.log('⚠️  IMPORTANT: This admin team cannot be deleted through normal operations');
+            resolve(this.lastID);
+          }
+        );
+      } else {
+        console.log('✅ Default admin team already exists');
+        resolve(existingTeam.id);
+      }
+    });
+  });
+}
 
 // Initialize tables
 db.serialize(() => {
@@ -27,6 +76,10 @@ db.serialize(() => {
       console.error('Error creating teams table:', err.message);
     } else {
       console.log('teams table ready');
+      // Create default admin team after teams table is ready
+      createDefaultAdminTeam().catch(err => {
+        console.error('Failed to create default admin team:', err.message);
+      });
     }
   });
 
@@ -117,5 +170,6 @@ dbConnect();
 
 module.exports = {
   db,
-  API_KEY
+  API_KEY,
+  createDefaultAdminTeam
 }; 

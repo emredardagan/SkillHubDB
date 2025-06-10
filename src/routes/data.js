@@ -1,6 +1,6 @@
 const express = require('express');
 const router = express.Router();
-const { db } = require('../config/db');
+const { db, createDefaultAdminTeam } = require('../config/db');
 const { importData, getJsonData } = require('../utils/dataHelpers');
 
 /**
@@ -212,14 +212,23 @@ router.post('/reset', (req, res) => {
             db.run('DELETE FROM employees', err => {
               if (err) throw err;
               
-              db.run('DELETE FROM teams', err => {
+              // Delete all teams EXCEPT the System Admin team
+              db.run('DELETE FROM teams WHERE name != ?', ['System Admin'], err => {
                 if (err) throw err;
                 
                 db.run('COMMIT', err => {
                   if (err) throw err;
                   
-                  res.json({ 
-                    message: 'Database reset successfully. All data has been deleted.'
+                  // Recreate admin team if it was accidentally deleted
+                  createDefaultAdminTeam().then(() => {
+                    res.json({ 
+                      message: 'Database reset successfully. All data has been deleted except System Admin team.'
+                    });
+                  }).catch(adminErr => {
+                    console.error('Failed to recreate admin team after reset:', adminErr.message);
+                    res.json({ 
+                      message: 'Database reset successfully. All data has been deleted except System Admin team.'
+                    });
                   });
                 });
               });

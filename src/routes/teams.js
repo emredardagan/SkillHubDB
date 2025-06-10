@@ -783,4 +783,194 @@ router.post('/login', (req, res) => {
   });
 });
 
+/**
+ * @swagger
+ * /api/teams/{teamId}:
+ *   delete:
+ *     summary: Delete a team
+ *     description: Deletes a team and all associated data. System Admin team cannot be deleted.
+ *     tags: [Teams]
+ *     security:
+ *       - ApiKeyAuth: []
+ *         BearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: teamId
+ *         schema:
+ *           type: integer
+ *         required: true
+ *         description: Team ID to delete
+ *         example: 2
+ *     responses:
+ *       200:
+ *         description: Team deleted successfully
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success:
+ *                   type: boolean
+ *                   description: Deletion success status
+ *                 message:
+ *                   type: string
+ *                   description: Success message
+ *             example:
+ *               success: true
+ *               message: "Team deleted successfully"
+ *       400:
+ *         description: Bad request - missing team ID
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success:
+ *                   type: boolean
+ *                 error:
+ *                   type: string
+ *             example:
+ *               success: false
+ *               error: "Team ID is required"
+ *       403:
+ *         description: Forbidden - System Admin team cannot be deleted
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success:
+ *                   type: boolean
+ *                 error:
+ *                   type: string
+ *             example:
+ *               success: false
+ *               error: "System Admin team cannot be deleted"
+ *       404:
+ *         description: Team not found
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success:
+ *                   type: boolean
+ *                 error:
+ *                   type: string
+ *             example:
+ *               success: false
+ *               error: "Team not found"
+ *       500:
+ *         description: Server error
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success:
+ *                   type: boolean
+ *                 error:
+ *                   type: string
+ *             example:
+ *               success: false
+ *               error: "Internal server error"
+ */
+router.delete('/:teamId', (req, res) => {
+  const { teamId } = req.params;
+  
+  // Validate team ID
+  if (!teamId) {
+    return res.status(400).json({ 
+      success: false, 
+      error: 'Team ID is required' 
+    });
+  }
+  
+  // First check if team exists and get team info
+  db.get('SELECT id, name FROM teams WHERE id = ?', [teamId], (err, team) => {
+    if (err) {
+      return res.status(500).json({ 
+        success: false, 
+        error: 'Internal server error' 
+      });
+    }
+    
+    // Check if team exists
+    if (!team) {
+      return res.status(404).json({ 
+        success: false, 
+        error: 'Team not found' 
+      });
+    }
+    
+    // Prevent deletion of System Admin team
+    if (team.name === 'System Admin') {
+      return res.status(403).json({ 
+        success: false, 
+        error: 'System Admin team cannot be deleted' 
+      });
+    }
+    
+    // Start transaction to delete team and all associated data
+    db.serialize(() => {
+      db.run('BEGIN TRANSACTION');
+      
+      // Delete employee skills first (due to foreign key constraints)
+      db.run(`
+        DELETE FROM employee_skills 
+        WHERE employee_id IN (
+          SELECT id FROM employees WHERE team_id = ?
+        )
+      `, [teamId], err => {
+        if (err) {
+          db.run('ROLLBACK');
+          return res.status(500).json({ 
+            success: false, 
+            error: 'Failed to delete employee skills' 
+          });
+        }
+        
+        // Delete employees
+        db.run('DELETE FROM employees WHERE team_id = ?', [teamId], err => {
+          if (err) {
+            db.run('ROLLBACK');
+            return res.status(500).json({ 
+              success: false, 
+              error: 'Failed to delete employees' 
+            });
+          }
+          
+          // Finally delete the team
+          db.run('DELETE FROM teams WHERE id = ?', [teamId], err => {
+            if (err) {
+              db.run('ROLLBACK');
+              return res.status(500).json({ 
+                success: false, 
+                error: 'Failed to delete team' 
+              });
+            }
+            
+            // Commit transaction
+            db.run('COMMIT', err => {
+              if (err) {
+                db.run('ROLLBACK');
+                return res.status(500).json({ 
+                  success: false, 
+                  error: 'Failed to commit transaction' 
+                });
+              }
+              
+              // Success
+              res.status(200).json({
+                success: true,
+                message: 'Team deleted successfully'
+              });
+            });
+          });
+        });
+      });
+    });
+  });
+});
+
 module.exports = router; 
