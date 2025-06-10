@@ -6,8 +6,10 @@ const { v4: uuidv4 } = require('uuid');
 /**
  * @swagger
  * tags:
- *   name: Employee
- *   description: Employee related APIs
+ *   - name: Employee
+ *     description: Employee related APIs
+ *   - name: Employee Auth
+ *     description: Employee authentication APIs (no JWT required)
  */
 
 /**
@@ -191,14 +193,13 @@ router.post('/team', (req, res) => {
 
 /**
  * @swagger
- * /api/employee/skills:
+ * /api/employee/login:
  *   post:
- *     summary: Get all skills of an employee
- *     description: Returns a list of all skills for a specific employee without scores.
- *     tags: [Employee]
+ *     summary: Employee login
+ *     description: Authenticates employee with email and password, returns employee info and JWT token. This endpoint does not require JWT authentication.
+ *     tags: [Employee Auth]
  *     security:
  *       - ApiKeyAuth: []
- *         BearerAuth: []
  *     requestBody:
  *       required: true
  *       content:
@@ -206,24 +207,210 @@ router.post('/team', (req, res) => {
  *           schema:
  *             type: object
  *             required:
- *               - employeeId
+ *               - email
  *               - password
  *             properties:
- *               employeeId:
- *                 type: integer
- *                 description: Employee ID
- *                 example: 1
+ *               email:
+ *                 type: string
+ *                 description: Employee email address
+ *                 example: "john.doe@example.com"
  *               password:
  *                 type: string
  *                 description: Employee password
+ *                 example: "employee123"
  *     responses:
  *       200:
- *         description: List of skills
+ *         description: Authentication successful, returns employee info and JWT token
  *         content:
  *           application/json:
  *             schema:
  *               type: object
  *               properties:
+ *                 success:
+ *                   type: boolean
+ *                   description: Authentication success status
+ *                 message:
+ *                   type: string
+ *                   description: Success message
+ *                 token:
+ *                   type: string
+ *                   description: JWT authentication token
+ *                 employee:
+ *                   type: object
+ *                   properties:
+ *                     id:
+ *                       type: integer
+ *                       description: Employee ID
+ *                     name:
+ *                       type: string
+ *                       description: Employee name
+ *                     email:
+ *                       type: string
+ *                       description: Employee email
+ *                     position:
+ *                       type: string
+ *                       description: Employee position
+ *                     teamId:
+ *                       type: integer
+ *                       description: Team ID
+ *                     teamName:
+ *                       type: string
+ *                       description: Team name
+ *             example:
+ *               success: true
+ *               message: "Employee authentication successful"
+ *               token: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+ *               employee:
+ *                 id: 1
+ *                 name: "John Doe"
+ *                 email: "john.doe@example.com"
+ *                 position: "Software Engineer"
+ *                 teamId: 1
+ *                 teamName: "Engineering Team"
+ *       400:
+ *         description: Invalid input - missing email or password
+ *       401:
+ *         description: Authentication failed - invalid email or password
+ *       500:
+ *         description: Server error
+ */
+router.post('/login', (req, res) => {
+  const { email, password } = req.body;
+  
+  if (!email || !password) {
+    return res.status(400).json({ 
+      success: false,
+      error: 'Email and password are required' 
+    });
+  }
+  
+  // Verify the employee's email and password, and get employee details with team info
+  const verifySQL = `
+    SELECT 
+      e.id,
+      e.name,
+      e.email,
+      e.position,
+      e.team_id as teamId,
+      t.name as teamName
+    FROM employees e
+    LEFT JOIN teams t ON e.team_id = t.id
+    WHERE e.email = ? AND e.password = ?
+  `;
+  
+  db.get(verifySQL, [email, password], (err, employee) => {
+    if (err) {
+      return res.status(500).json({ 
+        success: false,
+        error: err.message 
+      });
+    }
+    
+    if (!employee) {
+      return res.status(401).json({ 
+        success: false,
+        error: 'Invalid email or password' 
+      });
+    }
+    
+    // Generate JWT token for the employee
+    const jwt = require('jsonwebtoken');
+    const { JWT_SECRET } = require('../config/config');
+    
+    const tokenPayload = {
+      employeeId: employee.id,
+      employeeName: employee.name,
+      employeeEmail: employee.email,
+      teamId: employee.teamId,
+      teamName: employee.teamName
+    };
+    
+    const token = jwt.sign(tokenPayload, JWT_SECRET, { 
+      expiresIn: '24h' // Token expires in 24 hours
+    });
+    
+    // Return response with employee info and JWT token
+    res.json({ 
+      success: true,
+      message: 'Employee authentication successful',
+      token: token,
+      employee: {
+        id: employee.id,
+        name: employee.name,
+        email: employee.email,
+        position: employee.position || '',
+        teamId: employee.teamId,
+        teamName: employee.teamName || ''
+      }
+    });
+  });
+});
+
+/**
+ * @swagger
+ * /api/employee/skills:
+ *   post:
+ *     summary: Employee login and get skills
+ *     description: Authenticates employee with email and password, returns skills list and JWT token. This endpoint does not require JWT authentication.
+ *     tags: [Employee Auth]
+ *     security:
+ *       - ApiKeyAuth: []
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required:
+ *               - email
+ *               - password
+ *             properties:
+ *               email:
+ *                 type: string
+ *                 description: Employee email address
+ *                 example: "john.doe@example.com"
+ *               password:
+ *                 type: string
+ *                 description: Employee password
+ *                 example: "employee123"
+ *     responses:
+ *       200:
+ *         description: Authentication successful, returns skills and JWT token
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success:
+ *                   type: boolean
+ *                   description: Authentication success status
+ *                 message:
+ *                   type: string
+ *                   description: Success message
+ *                 token:
+ *                   type: string
+ *                   description: JWT authentication token
+ *                 employee:
+ *                   type: object
+ *                   properties:
+ *                     id:
+ *                       type: integer
+ *                       description: Employee ID
+ *                     name:
+ *                       type: string
+ *                       description: Employee name
+ *                     email:
+ *                       type: string
+ *                       description: Employee email
+ *                     position:
+ *                       type: string
+ *                       description: Employee position
+ *                     teamId:
+ *                       type: integer
+ *                       description: Team ID
+ *                     teamName:
+ *                       type: string
+ *                       description: Team name
  *                 skills:
  *                   type: array
  *                   items:
@@ -245,6 +432,16 @@ router.post('/team', (req, res) => {
  *                         type: string
  *                         description: Name of the skill group
  *             example:
+ *               success: true
+ *               message: "Employee authentication successful"
+ *               token: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+ *               employee:
+ *                 id: 1
+ *                 name: "John Doe"
+ *                 email: "john.doe@example.com"
+ *                 position: "Software Engineer"
+ *                 teamId: 1
+ *                 teamName: "Engineering Team"
  *               skills:
  *                 - id: 1
  *                   name: "JavaScript"
@@ -257,36 +454,68 @@ router.post('/team', (req, res) => {
  *                   groupId: 1
  *                   groupName: "Programming Languages"
  *       400:
- *         description: Invalid input
- *       404:
- *         description: Employee not found
+ *         description: Invalid input - missing email or password
+ *       401:
+ *         description: Authentication failed - invalid email or password
  *       500:
  *         description: Server error
  */
 router.post('/skills', (req, res) => {
-  const { employeeId, password } = req.body;
+  const { email, password } = req.body;
   
-  if (!employeeId || !password) {
-    return res.status(400).json({ error: 'Employee ID and password are required' });
+  if (!email || !password) {
+    return res.status(400).json({ 
+      success: false,
+      error: 'Email and password are required' 
+    });
   }
   
-  // First verify the employee's password
+  // First verify the employee's email and password, and get employee details with team info
   const verifySQL = `
-    SELECT id 
-    FROM employees 
-    WHERE id = ? AND password = ?
+    SELECT 
+      e.id,
+      e.name,
+      e.email,
+      e.position,
+      e.team_id as teamId,
+      t.name as teamName
+    FROM employees e
+    LEFT JOIN teams t ON e.team_id = t.id
+    WHERE e.email = ? AND e.password = ?
   `;
   
-  db.get(verifySQL, [employeeId, password], (err, employee) => {
+  db.get(verifySQL, [email, password], (err, employee) => {
     if (err) {
-      return res.status(500).json({ error: err.message });
+      return res.status(500).json({ 
+        success: false,
+        error: err.message 
+      });
     }
     
     if (!employee) {
-      return res.status(401).json({ error: 'Invalid employee ID or password' });
+      return res.status(401).json({ 
+        success: false,
+        error: 'Invalid email or password' 
+      });
     }
     
-    // If password verification successful, get the skills
+    // Generate JWT token for the employee
+    const jwt = require('jsonwebtoken');
+    const { JWT_SECRET } = require('../config/config');
+    
+    const tokenPayload = {
+      employeeId: employee.id,
+      employeeName: employee.name,
+      employeeEmail: employee.email,
+      teamId: employee.teamId,
+      teamName: employee.teamName
+    };
+    
+    const token = jwt.sign(tokenPayload, JWT_SECRET, { 
+      expiresIn: '24h' // Token expires in 24 hours
+    });
+    
+    // If authentication successful, get the skills
     const sql = `
       SELECT DISTINCT
         s.id,
@@ -304,17 +533,29 @@ router.post('/skills', (req, res) => {
         es.employee_id = ?
     `;
     
-    db.all(sql, [employeeId], (err, skills) => {
+    db.all(sql, [employee.id], (err, skills) => {
       if (err) {
-        return res.status(500).json({ error: err.message });
+        return res.status(500).json({ 
+          success: false,
+          error: err.message 
+        });
       }
       
-      // Return empty array instead of 404 error
-      if (!skills || skills.length === 0) {
-        return res.json({ skills: [] });
-      }
-      
-      res.json({ skills });
+      // Return response with employee info, skills, and JWT token
+      res.json({ 
+        success: true,
+        message: 'Employee authentication successful',
+        token: token,
+        employee: {
+          id: employee.id,
+          name: employee.name,
+          email: employee.email,
+          position: employee.position || '',
+          teamId: employee.teamId,
+          teamName: employee.teamName || ''
+        },
+        skills: skills || []
+      });
     });
   });
 });

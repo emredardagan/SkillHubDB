@@ -82,6 +82,14 @@ app.use('/api', (req, res, next) => {
   if (req.path.match(/^\/teams\/\d+\/employees$/) && req.method === 'GET') {
     return next();
   }
+  // Skip JWT authentication for employee/skills endpoint (employee login)
+  if (req.path === '/employee/skills' && req.method === 'POST') {
+    return next();
+  }
+  // Skip JWT authentication for employee/login endpoint
+  if (req.path === '/employee/login' && req.method === 'POST') {
+    return next();
+  }
   // // Skip JWT authentication for data import endpoints (temporary for testing)
   // if ((req.path === '/save' || req.path === '/reset') && req.method === 'POST') {
   //   return next();

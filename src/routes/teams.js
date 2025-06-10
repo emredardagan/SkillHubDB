@@ -7,8 +7,10 @@ const { JWT_SECRET } = require('../config/config');
 /**
  * @swagger
  * tags:
- *   name: Teams
- *   description: Teams related APIs
+ *   - name: Teams
+ *     description: Teams related APIs
+ *   - name: Team Auth
+ *     description: Team authentication APIs (no JWT required)
  */
 
 /**
@@ -410,7 +412,7 @@ router.get('/:teamId/groups-and-skills', (req, res) => {
  *   post:
  *     summary: Team registration service
  *     description: Registers a new team with team name and password
- *     tags: [Teams]
+ *     tags: [Team Auth]
  *     requestBody:
  *       required: true
  *       content:
@@ -599,7 +601,7 @@ router.post('/register', (req, res) => {
  *   post:
  *     summary: Team login service
  *     description: Authenticates a team using team ID and password
- *     tags: [Teams]
+ *     tags: [Team Auth]
  *     requestBody:
  *       required: true
  *       content:

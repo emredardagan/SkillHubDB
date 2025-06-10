@@ -38,11 +38,28 @@ const jwtAuthMiddleware = (req, res, next) => {
     // Verify token
     const decoded = jwt.verify(token, JWT_SECRET);
     
-    // Add team info to request object
-    req.team = {
-      id: decoded.teamId,
-      name: decoded.teamName
-    };
+    // Check if this is a team token or employee token
+    if (decoded.employeeId) {
+      // Employee token - add employee info to request object
+      req.employee = {
+        id: decoded.employeeId,
+        name: decoded.employeeName,
+        email: decoded.employeeEmail,
+        teamId: decoded.teamId,
+        teamName: decoded.teamName
+      };
+      // Also add team info for backward compatibility
+      req.team = {
+        id: decoded.teamId,
+        name: decoded.teamName
+      };
+    } else {
+      // Team token - add team info to request object
+      req.team = {
+        id: decoded.teamId,
+        name: decoded.teamName
+      };
+    }
     
     next();
   } catch (error) {
