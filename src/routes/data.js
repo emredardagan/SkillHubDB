@@ -196,41 +196,57 @@ router.post('/save', (req, res) => {
  *         description: Server error
  */
 router.post('/reset', (req, res) => {
-  try {
-    db.serialize(() => {
-      // Start transaction
-      db.run('BEGIN TRANSACTION');
+  db.serialize(() => {
+    // Start transaction
+    db.run('BEGIN TRANSACTION');
+    
+    // Delete all data from tables
+    db.run('DELETE FROM employee_skills', err => {
+      if (err) {
+        db.run('ROLLBACK');
+        return res.status(500).json({ error: err.message });
+      }
       
-      // Delete all data from tables
-      db.run('DELETE FROM employee_skills', err => {
-        if (err) throw err;
+      db.run('DELETE FROM skills', err => {
+        if (err) {
+          db.run('ROLLBACK');
+          return res.status(500).json({ error: err.message });
+        }
         
-        db.run('DELETE FROM skills', err => {
-          if (err) throw err;
+        db.run('DELETE FROM skill_groups', err => {
+          if (err) {
+            db.run('ROLLBACK');
+            return res.status(500).json({ error: err.message });
+          }
           
-          db.run('DELETE FROM skill_groups', err => {
-            if (err) throw err;
+          db.run('DELETE FROM employees', err => {
+            if (err) {
+              db.run('ROLLBACK');
+              return res.status(500).json({ error: err.message });
+            }
             
-            db.run('DELETE FROM employees', err => {
-              if (err) throw err;
+            // Delete all teams EXCEPT the System Admin team
+            db.run('DELETE FROM teams WHERE name != ?', ['System Admin'], err => {
+              if (err) {
+                db.run('ROLLBACK');
+                return res.status(500).json({ error: err.message });
+              }
               
-              // Delete all teams EXCEPT the System Admin team
-              db.run('DELETE FROM teams WHERE name != ?', ['System Admin'], err => {
-                if (err) throw err;
+              db.run('COMMIT', err => {
+                if (err) {
+                  db.run('ROLLBACK');
+                  return res.status(500).json({ error: err.message });
+                }
                 
-                db.run('COMMIT', err => {
-                  if (err) throw err;
-                  
-                  // Recreate admin team if it was accidentally deleted
-                  createDefaultAdminTeam().then(() => {
-                    res.json({ 
-                      message: 'Database reset successfully. All data has been deleted except System Admin team.'
-                    });
-                  }).catch(adminErr => {
-                    console.error('Failed to recreate admin team after reset:', adminErr.message);
-                    res.json({ 
-                      message: 'Database reset successfully. All data has been deleted except System Admin team.'
-                    });
+                // Recreate admin team if it was accidentally deleted
+                createDefaultAdminTeam().then(() => {
+                  res.json({ 
+                    message: 'Database reset successfully. All data has been deleted except System Admin team.'
+                  });
+                }).catch(adminErr => {
+                  console.error('Failed to recreate admin team after reset:', adminErr.message);
+                  res.json({ 
+                    message: 'Database reset successfully. All data has been deleted except System Admin team.'
                   });
                 });
               });
@@ -239,10 +255,7 @@ router.post('/reset', (req, res) => {
         });
       });
     });
-  } catch (err) {
-    db.run('ROLLBACK');
-    res.status(500).json({ error: err.message });
-  }
+  });
 });
 
 /**
@@ -659,7 +672,7 @@ router.get('/teamData/:teamId', (req, res) => {
  *                               description: Self-assessment score
  *                             rating:
  *                               type: string
- *                               description: Skill rating level
+ *                               description: Skill rating level (0-Not Evaluated, 1-Novice, 2-Beginner, 3-Intermediate, 4-Competent, 5-Skilled, 6-Good, 7-Strong, 8-Very Strong, 9-Excellent)
  *                             group:
  *                               type: string
  *                               description: Skill group name
@@ -873,12 +886,16 @@ router.get('/admin/teamDetails/:teamId', (req, res) => {
           
           // Add skill to employee if skill exists
           if (item.skillId) {
-            let rating = 'Novice';
+            let rating = 'Not Evaluated';
             if (item.score >= 9) rating = 'Excellent';
-            else if (item.score >= 7) rating = 'Advanced';
+            else if (item.score >= 8) rating = 'Very Strong';
+            else if (item.score >= 7) rating = 'Strong';
+            else if (item.score >= 6) rating = 'Good';
             else if (item.score >= 5) rating = 'Skilled';
+            else if (item.score >= 4) rating = 'Competent';
             else if (item.score >= 3) rating = 'Intermediate';
-            else if (item.score >= 1) rating = 'Beginner';
+            else if (item.score >= 2) rating = 'Beginner';
+            else if (item.score >= 1) rating = 'Novice';
             
             employeeMap[item.name].skills.push({
               id: item.skillId,
@@ -958,6 +975,446 @@ router.get('/admin/teamDetails/:teamId', (req, res) => {
           employees: employees,
           skillGroups: skillGroups,
           statistics: statistics
+        };
+        
+        res.json(result);
+      });
+    });
+  });
+});
+
+/**
+ * @swagger
+ * /api/admin/allEmployeesData:
+ *   get:
+ *     summary: Get comprehensive data for all employees with their skills, groups, and team information
+ *     tags: [Admin]
+ *     security:
+ *       - ApiKeyAuth: []
+ *         BearerAuth: []
+ *     responses:
+ *       200:
+ *         description: Comprehensive data for all employees
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success:
+ *                   type: boolean
+ *                 message:
+ *                   type: string
+ *                 data:
+ *                   type: object
+ *                   properties:
+ *                     employees:
+ *                       type: array
+ *                       items:
+ *                         type: object
+ *                         properties:
+ *                           id:
+ *                             type: integer
+ *                           name:
+ *                             type: string
+ *                           email:
+ *                             type: string
+ *                           position:
+ *                             type: string
+ *                           password:
+ *                             type: string
+ *                           teams:
+ *                             type: array
+ *                             items:
+ *                               type: object
+ *                               properties:
+ *                                 id:
+ *                                   type: integer
+ *                                 name:
+ *                                   type: string
+ *                                 description:
+ *                                   type: string
+ *                                 password:
+ *                                   type: string
+ *                           overallAverage:
+ *                             type: number
+ *                           groupAverages:
+ *                             type: array
+ *                             items:
+ *                               type: object
+ *                               properties:
+ *                                 groupName:
+ *                                   type: string
+ *                                 average:
+ *                                   type: number
+ *                           skills:
+ *                             type: array
+ *                             items:
+ *                               type: object
+ *                               properties:
+ *                                 id:
+ *                                   type: integer
+ *                                 name:
+ *                                   type: string
+ *                                 description:
+ *                                   type: string
+ *                                 score:
+ *                                   type: number
+ *                                 selfScore:
+ *                                   type: number
+ *                                 explanation:
+ *                                   type: string
+ *                                 rating:
+ *                                   type: string
+ *                                   description: Skill rating level (0-Not Evaluated, 1-Novice, 2-Beginner, 3-Intermediate, 4-Competent, 5-Skilled, 6-Good, 7-Strong, 8-Very Strong, 9-Excellent)
+ *                                 group:
+ *                                   type: string
+ *                                 groupId:
+ *                                   type: integer
+ *                                 source:
+ *                                   type: string
+ *                                   description: Indicates if skill comes from employee's team or admin team (team/admin)
+ *                     allSkillGroups:
+ *                       type: array
+ *                       items:
+ *                         type: object
+ *                         properties:
+ *                           id:
+ *                             type: integer
+ *                           name:
+ *                             type: string
+ *                           shortName:
+ *                             type: string
+ *                           hasAverage:
+ *                             type: boolean
+ *                           source:
+ *                             type: string
+ *                             description: Indicates if group comes from a team or admin team (team/admin)
+ *                           skills:
+ *                             type: array
+ *                             items:
+ *                               type: object
+ *                               properties:
+ *                                 id:
+ *                                   type: integer
+ *                                 name:
+ *                                   type: string
+ *                                 description:
+ *                                   type: string
+ *                     statistics:
+ *                       type: object
+ *                       properties:
+ *                         totalEmployees:
+ *                           type: integer
+ *                         totalTeams:
+ *                           type: integer
+ *                         totalSkillGroups:
+ *                           type: integer
+ *                         totalSkills:
+ *                           type: integer
+ *                         overallSystemAverage:
+ *                           type: number
+ *       401:
+ *         description: Unauthorized access
+ *       500:
+ *         description: Server error
+ */
+router.get('/admin/allEmployeesData', (req, res) => {
+  // Get all employees with their team information
+  db.all(`
+    SELECT 
+      e.id, 
+      e.name,
+      e.email,
+      e.position,
+      e.password,
+      e.team_id,
+      t.name as teamName,
+      t.description as teamDescription,
+      t.password as teamPassword
+    FROM 
+      employees e
+    LEFT JOIN 
+      teams t ON e.team_id = t.id
+    ORDER BY e.id
+  `, [], (err, employeesData) => {
+    if (err) {
+      return res.status(500).json({ 
+        success: false, 
+        error: err.message 
+      });
+    }
+    
+    if (employeesData.length === 0) {
+      return res.json({
+        success: true,
+        message: 'No employees found in the system',
+        data: {
+          employees: [],
+          allSkillGroups: [],
+          statistics: {
+            totalEmployees: 0,
+            totalTeams: 0,
+            totalSkillGroups: 0,
+            totalSkills: 0,
+            overallSystemAverage: 0
+          }
+        }
+      });
+    }
+    
+    // Get all skill groups and skills from all teams (including admin team)
+    db.all(`
+      SELECT DISTINCT 
+        sg.id, 
+        sg.name, 
+        sg.short_name as shortName, 
+        sg.has_average as hasAverage, 
+        s.id as skillId, 
+        s.name as skill, 
+        s.description as skillDescription,
+        'system' as source
+      FROM skill_groups sg
+      LEFT JOIN skills s ON s.group_id = sg.id
+      ORDER BY sg.id, s.id
+    `, [], (err, allSkillGroupsData) => {
+      if (err) {
+        return res.status(500).json({ 
+          success: false, 
+          error: err.message 
+        });
+      }
+      
+      // Process all skill groups
+      const allSkillGroups = [];
+      const groupMap = {};
+      
+      allSkillGroupsData.forEach(item => {
+        if (!groupMap[item.id]) {
+          groupMap[item.id] = {
+            id: item.id,
+            name: item.name,
+            shortName: item.shortName,
+            hasAverage: item.hasAverage === 1,
+            source: item.source,
+            skills: []
+          };
+          allSkillGroups.push(groupMap[item.id]);
+        }
+        
+        // Add skill if it exists
+        if (item.skillId) {
+          const existingSkill = groupMap[item.id].skills.find(s => s.id === item.skillId);
+          
+          if (!existingSkill) {
+            groupMap[item.id].skills.push({
+              id: item.skillId,
+              name: item.skill,
+              description: item.skillDescription || ''
+            });
+          }
+        }
+      });
+      
+      // Get all employee skills with detailed information
+      db.all(`
+        SELECT 
+          e.id as employeeId,
+          s.id as skillId,
+          s.name as skill,
+          s.description as skillDescription,
+          s.group_id as groupId,
+          sg.name as groupName,
+          es.score,
+          es.selfScore,
+          es.explanation,
+          t.id as teamId,
+          CASE 
+            WHEN t.id = 1 THEN 'admin'
+            ELSE 'team'
+          END as source
+        FROM 
+          employees e
+        LEFT JOIN 
+          employee_skills es ON e.id = es.employee_id
+        LEFT JOIN 
+          skills s ON es.skill_id = s.id
+        LEFT JOIN 
+          skill_groups sg ON s.group_id = sg.id
+        LEFT JOIN
+          teams t ON e.team_id = t.id
+        WHERE 
+          es.skill_id IS NOT NULL
+        ORDER BY e.id, s.id
+      `, [], (err, employeeSkillsData) => {
+        if (err) {
+          return res.status(500).json({ 
+            success: false, 
+            error: err.message 
+          });
+        }
+        
+        // Process employees with their skills - merge by email
+        const employees = [];
+        const employeeMap = {};
+        
+        // Initialize employees - group by email
+        employeesData.forEach(emp => {
+          const email = emp.email || '';
+          
+          if (!employeeMap[email]) {
+            // First occurrence of this email
+            employeeMap[email] = {
+              id: emp.id,
+              name: emp.name,
+              email: email,
+              position: emp.position || '',
+              password: emp.password || '',
+              teams: [{
+                id: emp.team_id,
+                name: emp.teamName || '',
+                description: emp.teamDescription || '',
+                password: emp.teamPassword || ''
+              }],
+              overallAverage: 0,
+              groupAverages: [],
+              skills: []
+            };
+            employees.push(employeeMap[email]);
+          } else {
+            // Employee already exists, add team info if different
+            const existingTeamIds = employeeMap[email].teams.map(t => t.id);
+            if (!existingTeamIds.includes(emp.team_id)) {
+              employeeMap[email].teams.push({
+                id: emp.team_id,
+                name: emp.teamName || '',
+                description: emp.teamDescription || '',
+                password: emp.teamPassword || ''
+              });
+            }
+            
+            // Update password if current one is empty and new one exists
+            if (!employeeMap[email].password && emp.password) {
+              employeeMap[email].password = emp.password;
+            }
+          }
+        });
+        
+        // Add skills to employees - merge by email
+        employeeSkillsData.forEach(item => {
+          // Find employee by matching with any of their team memberships
+          const employee = employees.find(emp => {
+            return emp.teams.some(team => {
+              // Get the employee data for this team to match
+              const empData = employeesData.find(ed => ed.id === item.employeeId);
+              return empData && empData.email === emp.email;
+            });
+          });
+          
+          if (employee) {
+            let rating = 'Not Evaluated';
+            if (item.score >= 9) rating = 'Excellent';
+            else if (item.score >= 8) rating = 'Very Strong';
+            else if (item.score >= 7) rating = 'Strong';
+            else if (item.score >= 6) rating = 'Good';
+            else if (item.score >= 5) rating = 'Skilled';
+            else if (item.score >= 4) rating = 'Competent';
+            else if (item.score >= 3) rating = 'Intermediate';
+            else if (item.score >= 2) rating = 'Beginner';
+            else if (item.score >= 1) rating = 'Novice';
+            
+            // Check if skill already exists (avoid duplicates)
+            const existingSkill = employee.skills.find(s => s.id === item.skillId);
+            
+            if (!existingSkill) {
+              employee.skills.push({
+                id: item.skillId,
+                name: item.skill,
+                description: item.skillDescription || '',
+                score: item.score || 0,
+                selfScore: item.selfScore || 0,
+                explanation: item.explanation || '',
+                rating: rating,
+                group: item.groupName || '',
+                groupId: item.groupId || 0,
+                source: item.source
+              });
+            }
+          }
+        });
+        
+        // Calculate averages and statistics
+        let totalScoreSum = 0;
+        let totalSkillCount = 0;
+        let totalTeams = 0;
+        
+        employees.forEach(emp => {
+          if (emp.skills.length > 0) {
+            const totalScore = emp.skills.reduce((sum, skill) => sum + (skill.score || 0), 0);
+            emp.overallAverage = Math.round((totalScore / emp.skills.length) * 100) / 100;
+            
+            totalScoreSum += totalScore;
+            totalSkillCount += emp.skills.length;
+            
+            // Calculate group averages
+            const groupScores = {};
+            const groupCounts = {};
+            
+            emp.skills.forEach(skill => {
+              if (skill.group && skill.score) {
+                if (!groupScores[skill.group]) {
+                  groupScores[skill.group] = 0;
+                  groupCounts[skill.group] = 0;
+                }
+                
+                groupScores[skill.group] += skill.score;
+                groupCounts[skill.group]++;
+              }
+            });
+            
+            // Add group averages to employee
+            Object.keys(groupScores).forEach(group => {
+              emp.groupAverages.push({
+                groupName: group,
+                average: Math.round((groupScores[group] / groupCounts[group]) * 100) / 100
+              });
+            });
+          }
+        });
+        
+        // Count unique teams
+        const uniqueTeams = new Set();
+        employees.forEach(emp => {
+          emp.teams.forEach(team => {
+            uniqueTeams.add(team.id);
+          });
+        });
+        totalTeams = uniqueTeams.size;
+        
+        // Calculate system statistics
+        const overallSystemAverage = totalSkillCount > 0 ? 
+          Math.round((totalScoreSum / totalSkillCount) * 100) / 100 : 0;
+        
+        const totalUniqueSkills = new Set(
+          allSkillGroups.flatMap(group => group.skills.map(skill => skill.id))
+        ).size;
+        
+        const statistics = {
+          totalEmployees: employees.length,
+          totalTeams: totalTeams,
+          totalSkillGroups: allSkillGroups.length,
+          totalSkills: totalUniqueSkills,
+          overallSystemAverage: overallSystemAverage
+        };
+        
+        // Create comprehensive response
+        const result = {
+          success: true,
+          message: 'All employees data retrieved successfully',
+          data: {
+            employees: employees,
+            allSkillGroups: allSkillGroups,
+            statistics: statistics
+          }
         };
         
         res.json(result);
