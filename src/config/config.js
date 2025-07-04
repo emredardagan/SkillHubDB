@@ -1,4 +1,4 @@
-const PORT = process.env.PORT || 4004;
+const PORT = process.env.PORT || 4005;
 const HOST = '0.0.0.0'; // Listen to all network interfaces
 
 // Database configuration
