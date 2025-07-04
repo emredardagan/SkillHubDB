@@ -1,6 +1,6 @@
 const express = require('express');
 const router = express.Router();
-const { db } = require('../config/db');
+const { pool, query } = require('../config/db');
 const jwt = require('jsonwebtoken');
 const { JWT_SECRET } = require('../config/config');
 
@@ -91,22 +91,15 @@ const { JWT_SECRET } = require('../config/config');
  *       500:
  *         description: Server error
  */
-router.get('/', (req, res) => {
-  // Get teams from database
-  db.get('SELECT COUNT(*) as count FROM teams', (err, result) => {
-    if (err) {
-      return res.status(500).json({ error: err.message });
-    }
+router.get('/', async (req, res) => {
+  try {
+    // Get teams from database
+    const teamsResult = await query('SELECT id, name, description FROM teams');
     
-    // Teams exist, query them
-    db.all('SELECT id, name, description, exportDate FROM teams', (err, teams) => {
-      if (err) {
-        return res.status(500).json({ error: err.message });
-      }
-      
-      res.json({ teams });
-    });
-  });
+    res.json({ teams: teamsResult.rows });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
 });
 
 /**
@@ -154,43 +147,41 @@ router.get('/', (req, res) => {
  *       500:
  *         description: Server error
  */
-router.get('/:teamId/employees', (req, res) => {
+router.get('/:teamId/employees', async (req, res) => {
   const { teamId } = req.params;
   
-  // First get the team to access its exportDate
-  db.get('SELECT * FROM teams WHERE id = ?', [teamId], (err, team) => {
-    if (err) {
-      return res.status(500).json({ error: err.message });
-    }
+  try {
+    // First get the team to access its exportDate
+    const teamResult = await query('SELECT * FROM teams WHERE id = $1', [teamId]);
     
-    if (!team) {
+    if (teamResult.rows.length === 0) {
       return res.status(404).json({ error: 'Team not found' });
     }
     
+    const team = teamResult.rows[0];
+    
     // Get the team's employees
-    db.all(`
+    const employeesResult = await query(`
       SELECT 
         id, 
         name, 
         team_id as teamId, 
-        IFNULL(email, '') as email, 
-        IFNULL(position, '') as position
+        COALESCE(email, '') as email, 
+        COALESCE(position, '') as position
       FROM employees 
-      WHERE team_id = ?
-    `, [teamId], (err, employees) => {
-      if (err) {
-        return res.status(500).json({ error: err.message });
-      }
-      
-      // Use the team's exportDate or current date if not available
-      const exportDate = team.exportDate || new Date().toISOString();
-      
-      res.json({ 
-        employees,
-        exportDate
-      });
+      WHERE team_id = $1
+    `, [teamId]);
+    
+    // Use the team's exportDate or current date if not available
+    const exportDate = team.export_date || new Date().toISOString();
+    
+    res.json({ 
+      employees: employeesResult.rows,
+      exportDate
     });
-  });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
 });
 
 /**
@@ -248,44 +239,42 @@ router.get('/:teamId/employees', (req, res) => {
  *       500:
  *         description: Server error
  */
-router.get('/:teamId/employees-with-password', (req, res) => {
+router.get('/:teamId/employees-with-password', async (req, res) => {
   const { teamId } = req.params;
   
-  // First get the team to access its exportDate
-  db.get('SELECT * FROM teams WHERE id = ?', [teamId], (err, team) => {
-    if (err) {
-      return res.status(500).json({ error: err.message });
-    }
+  try {
+    // First get the team to access its exportDate
+    const teamResult = await query('SELECT * FROM teams WHERE id = $1', [teamId]);
     
-    if (!team) {
+    if (teamResult.rows.length === 0) {
       return res.status(404).json({ error: 'Team not found' });
     }
     
+    const team = teamResult.rows[0];
+    
     // Get the team's employees including password
-    db.all(`
+    const employeesResult = await query(`
       SELECT 
         id, 
         name, 
         team_id as teamId, 
-        IFNULL(email, '') as email, 
-        IFNULL(position, '') as position,
-        IFNULL(password, '') as password
+        COALESCE(email, '') as email, 
+        COALESCE(position, '') as position,
+        COALESCE(password, '') as password
       FROM employees 
-      WHERE team_id = ?
-    `, [teamId], (err, employees) => {
-      if (err) {
-        return res.status(500).json({ error: err.message });
-      }
-      
-      // Use the team's exportDate or current date if not available
-      const exportDate = team.exportDate || new Date().toISOString();
-      
-      res.json({ 
-        employees,
-        exportDate
-      });
+      WHERE team_id = $1
+    `, [teamId]);
+    
+    // Use the team's exportDate or current date if not available
+    const exportDate = team.export_date || new Date().toISOString();
+    
+    res.json({ 
+      employees: employeesResult.rows,
+      exportDate
     });
-  });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
 });
 
 /**
@@ -345,28 +334,26 @@ router.get('/:teamId/employees-with-password', (req, res) => {
  *       500:
  *         description: Server error
  */
-router.get('/:teamId/groups-and-skills', (req, res) => {
+router.get('/:teamId/groups-and-skills', async (req, res) => {
   const { teamId } = req.params;
   
-  // First check if team exists
-  db.get('SELECT * FROM teams WHERE id = ?', [teamId], (err, team) => {
-    if (err) {
-      return res.status(500).json({ error: err.message });
-    }
+  try {
+    // First check if team exists
+    const teamResult = await query('SELECT * FROM teams WHERE id = $1', [teamId]);
     
-    if (!team) {
+    if (teamResult.rows.length === 0) {
       return res.status(404).json({ error: 'Team not found' });
     }
     
-    // Get groups and their skills for the team
-    db.all(`
+    // Get groups and their skills for the team (PostgreSQL version)
+    const groupsResult = await query(`
       SELECT 
-        CAST(sg.id AS INTEGER) as id,
+        sg.id,
         sg.name,
-        json_group_array(
+        json_agg(
           CASE WHEN s.id IS NULL THEN NULL ELSE
-            json_object(
-              'id', CAST(s.id AS INTEGER),
+            json_build_object(
+              'id', s.id,
               'name', s.name,
               'description', s.description
             )
@@ -379,31 +366,26 @@ router.get('/:teamId/groups-and-skills', (req, res) => {
         FROM skills s2
         JOIN employee_skills es2 ON s2.id = es2.skill_id
         JOIN employees e2 ON es2.employee_id = e2.id
-        WHERE e2.team_id = ?
+        WHERE e2.team_id = $1
       )
       GROUP BY sg.id, sg.name
-    `, [teamId], (err, groups) => {
-      if (err) {
-        return res.status(500).json({ error: err.message });
-      }
-      
-      // Handle empty results
-      if (!groups || groups.length === 0) {
-        return res.json({ groups: [] });
-      }
-      
-      // Parse the skills JSON string for each group and filter out null values
-      const formattedGroups = groups.map(group => {
-        const parsedSkills = JSON.parse(group.skills || '[]');
-        return {
-          ...group,
-          skills: parsedSkills.filter(skill => skill !== null)
-        };
-      });
-      
-      res.json({ groups: formattedGroups });
-    });
-  });
+    `, [teamId]);
+    
+    // Handle empty results
+    if (!groupsResult.rows || groupsResult.rows.length === 0) {
+      return res.json({ groups: [] });
+    }
+    
+    // Filter out null values from skills array
+    const formattedGroups = groupsResult.rows.map(group => ({
+      ...group,
+      skills: group.skills.filter(skill => skill !== null)
+    }));
+    
+    res.json({ groups: formattedGroups });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
 });
 
 /**
@@ -520,7 +502,7 @@ router.get('/:teamId/groups-and-skills', (req, res) => {
  *               success: false
  *               error: "Internal server error"
  */
-router.post('/register', (req, res) => {
+router.post('/register', async (req, res) => {
   const { teamName, password, description } = req.body;
   
   // Validate required fields
@@ -547,17 +529,12 @@ router.post('/register', (req, res) => {
     });
   }
   
-  // Check if team with this name already exists
-  db.get('SELECT id, name FROM teams WHERE name = ?', [teamName.trim()], (err, existingTeam) => {
-    if (err) {
-      return res.status(500).json({ 
-        success: false, 
-        error: 'Internal server error' 
-      });
-    }
+  try {
+    // Check if team with this name already exists
+    const existingResult = await query('SELECT id, name FROM teams WHERE name = $1', [teamName.trim()]);
     
     // If team already exists, return conflict error
-    if (existingTeam) {
+    if (existingResult.rows.length > 0) {
       return res.status(409).json({ 
         success: false, 
         error: 'Team with this name already exists' 
@@ -568,31 +545,30 @@ router.post('/register', (req, res) => {
     const exportDate = new Date().toISOString();
     const teamDescription = description ? description.trim() : null;
     
-    db.run(
-      'INSERT INTO teams (name, description, password, exportDate) VALUES (?, ?, ?, ?)', 
-      [teamName.trim(), teamDescription, password, exportDate], 
-      function(err) {
-        if (err) {
-          return res.status(500).json({ 
-            success: false, 
-            error: 'Internal server error' 
-          });
-        }
-        
-        // Registration successful
-        res.status(201).json({
-          success: true,
-          message: 'Team registered successfully',
-          team: {
-            id: this.lastID,
-            name: teamName.trim(),
-            description: teamDescription || '',
-            exportDate: exportDate
-          }
-        });
-      }
+    const insertResult = await query(
+      'INSERT INTO teams (name, description, password, export_date) VALUES ($1, $2, $3, $4) RETURNING id', 
+      [teamName.trim(), teamDescription, password, exportDate]
     );
-  });
+    
+    const newTeamId = insertResult.rows[0].id;
+    
+    // Registration successful
+    res.status(201).json({
+      success: true,
+      message: 'Team registered successfully',
+      team: {
+        id: newTeamId,
+        name: teamName.trim(),
+        description: teamDescription || '',
+        exportDate: exportDate
+      }
+    });
+  } catch (err) {
+    return res.status(500).json({ 
+      success: false, 
+      error: 'Internal server error' 
+    });
+  }
 });
 
 /**
@@ -717,7 +693,7 @@ router.post('/register', (req, res) => {
  *               success: false
  *               error: "Internal server error"
  */
-router.post('/login', (req, res) => {
+router.post('/login', async (req, res) => {
   const { teamId, password } = req.body;
   
   // Validate required fields
@@ -728,22 +704,19 @@ router.post('/login', (req, res) => {
     });
   }
   
-  // Query the database to find the team with the given ID
-  db.get('SELECT id, name, description, password FROM teams WHERE id = ?', [teamId], (err, team) => {
-    if (err) {
-      return res.status(500).json({ 
-        success: false, 
-        error: 'Internal server error' 
-      });
-    }
+  try {
+    // Query the database to find the team with the given ID
+    const result = await query('SELECT id, name, description, password FROM teams WHERE id = $1', [teamId]);
     
     // Check if team exists
-    if (!team) {
+    if (result.rows.length === 0) {
       return res.status(404).json({ 
         success: false, 
         error: 'Team not found' 
       });
     }
+    
+    const team = result.rows[0];
     
     // Check if team has a password set
     if (!team.password) {
@@ -782,7 +755,12 @@ router.post('/login', (req, res) => {
         description: team.description || ''
       }
     });
-  });
+  } catch (err) {
+    return res.status(500).json({ 
+      success: false, 
+      error: 'Internal server error' 
+    });
+  }
 });
 
 /**
@@ -877,7 +855,7 @@ router.post('/login', (req, res) => {
  *               success: false
  *               error: "Internal server error"
  */
-router.delete('/:teamId', (req, res) => {
+router.delete('/:teamId', async (req, res) => {
   const { teamId } = req.params;
   
   // Validate team ID
@@ -888,22 +866,21 @@ router.delete('/:teamId', (req, res) => {
     });
   }
   
-  // First check if team exists and get team info
-  db.get('SELECT id, name FROM teams WHERE id = ?', [teamId], (err, team) => {
-    if (err) {
-      return res.status(500).json({ 
-        success: false, 
-        error: 'Internal server error' 
-      });
-    }
+  const client = await pool.connect();
+  
+  try {
+    // First check if team exists and get team info
+    const result = await client.query('SELECT id, name FROM teams WHERE id = $1', [teamId]);
     
     // Check if team exists
-    if (!team) {
+    if (result.rows.length === 0) {
       return res.status(404).json({ 
         success: false, 
         error: 'Team not found' 
       });
     }
+    
+    const team = result.rows[0];
     
     // Prevent deletion of System Admin team
     if (team.name === 'System Admin') {
@@ -914,65 +891,41 @@ router.delete('/:teamId', (req, res) => {
     }
     
     // Start transaction to delete team and all associated data
-    db.serialize(() => {
-      db.run('BEGIN TRANSACTION');
-      
-      // Delete employee skills first (due to foreign key constraints)
-      db.run(`
-        DELETE FROM employee_skills 
-        WHERE employee_id IN (
-          SELECT id FROM employees WHERE team_id = ?
-        )
-      `, [teamId], err => {
-        if (err) {
-          db.run('ROLLBACK');
-          return res.status(500).json({ 
-            success: false, 
-            error: 'Failed to delete employee skills' 
-          });
-        }
-        
-        // Delete employees
-        db.run('DELETE FROM employees WHERE team_id = ?', [teamId], err => {
-          if (err) {
-            db.run('ROLLBACK');
-            return res.status(500).json({ 
-              success: false, 
-              error: 'Failed to delete employees' 
-            });
-          }
-          
-          // Finally delete the team
-          db.run('DELETE FROM teams WHERE id = ?', [teamId], err => {
-            if (err) {
-              db.run('ROLLBACK');
-              return res.status(500).json({ 
-                success: false, 
-                error: 'Failed to delete team' 
-              });
-            }
-            
-            // Commit transaction
-            db.run('COMMIT', err => {
-              if (err) {
-                db.run('ROLLBACK');
-                return res.status(500).json({ 
-                  success: false, 
-                  error: 'Failed to commit transaction' 
-                });
-              }
-              
-              // Success
-              res.status(200).json({
-                success: true,
-                message: 'Team deleted successfully'
-              });
-            });
-          });
-        });
-      });
+    await client.query('BEGIN');
+    
+    // Delete employee skills first (due to foreign key constraints)
+    await client.query(`
+      DELETE FROM employee_skills 
+      WHERE employee_id IN (
+        SELECT id FROM employees WHERE team_id = $1
+      )
+    `, [teamId]);
+    
+    // Delete employees
+    await client.query('DELETE FROM employees WHERE team_id = $1', [teamId]);
+    
+    // Finally delete the team
+    await client.query('DELETE FROM teams WHERE id = $1', [teamId]);
+    
+    // Commit transaction
+    await client.query('COMMIT');
+    
+    // Success
+    res.status(200).json({
+      success: true,
+      message: 'Team deleted successfully'
     });
-  });
+    
+  } catch (err) {
+    // Rollback transaction on error
+    await client.query('ROLLBACK');
+    return res.status(500).json({ 
+      success: false, 
+      error: 'Internal server error' 
+    });
+  } finally {
+    client.release();
+  }
 });
 
 module.exports = router; 

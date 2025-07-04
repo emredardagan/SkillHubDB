@@ -1,6 +1,6 @@
 # SkillHubDB
 
-SkillHubDB is a central SQLite database and API server for Skill Spark and Growth Skill Pro applications. The application is designed for team and employee skill management.
+SkillHubDB is a central PostgreSQL database and API server for Skill Spark and Growth Skill Pro applications. The application is designed for team and employee skill management.
 
 ## Table of Contents
 
@@ -15,7 +15,7 @@ SkillHubDB is a central SQLite database and API server for Skill Spark and Growt
 
 ## Overview
 
-SkillHubDB provides a central database for team and employee-based skill management. It is developed with a modular architecture, accepting data in JSON format and storing it in an SQLite database.
+SkillHubDB provides a central database for team and employee-based skill management. It is developed with a modular architecture, accepting data in JSON format and storing it in a PostgreSQL database.
 
 ## Features
 
@@ -28,7 +28,7 @@ SkillHubDB provides a central database for team and employee-based skill managem
 ## Tech Stack
 
 - **Backend**: Node.js and Express
-- **Database**: SQLite
+- **Database**: PostgreSQL
 - **Documentation**: Swagger (OpenAPI 3.0)
 - **Package Manager**: npm
 
@@ -49,7 +49,12 @@ cd SkillHubDB
 npm install
 ```
 
-3. Start the server:
+3. Set up PostgreSQL database:
+   - Make sure PostgreSQL is installed and running on port 5432
+   - Create database: `createdb skillhubdb`
+   - Update environment variables in `.env` file
+
+4. Start the server:
 
 ```bash
 npm run dev
@@ -58,7 +63,7 @@ npm run dev
 4. Browse the API documentation in your browser:
 
 ```
-http://localhost:4005/api-docs
+http://localhost:4004/api-docs
 ```
 
 ## Project Structure
@@ -84,7 +89,7 @@ SkillHubDB/
 │   ├── utils/              # Helper functions
 │   │   └── dataHelpers.js  # Data processing helpers
 │   └── app.js              # Main application file
-├── database.db             # SQLite database
+├── .env                    # Environment variables (PostgreSQL config)
 ├── data.json               # Sample data file
 ├── index.js                # Entry point for backward compatibility
 └── package.json            # Project information and dependencies
@@ -111,7 +116,7 @@ All APIs are documented with Swagger and accessible via the `/api-docs` endpoint
 
 ## Database Schema
 
-SkillHubDB uses an SQLite database with the following tables:
+SkillHubDB uses a PostgreSQL database with the following tables:
 
 ### Teams
 

@@ -2,7 +2,7 @@ const express = require('express');
 const cors = require('cors');
 const path = require('path');
 const { PORT, HOST } = require('./config/config');
-const { db } = require('./config/db');
+const { pool } = require('./config/db');
 const { swaggerDocs } = require('./swagger/swagger');
 const { apiKeyMiddleware } = require('./middlewares/auth');
 const { jwtAuthMiddleware } = require('./middlewares/jwtAuth');
@@ -65,6 +65,14 @@ app.use('/api', (req, res, next) => {
   if (req.path === '/teams/login' && req.method === 'POST') {
     return next();
   }
+  // Skip API key authentication for teams/:teamId/employees endpoint
+  if (req.path.match(/^\/teams\/\d+\/employees$/) && req.method === 'GET') {
+    return next();
+  }
+  // Skip API key authentication for teams/:teamId/employees-with-password endpoint
+  if (req.path.match(/^\/teams\/\d+\/employees-with-password$/) && req.method === 'GET') {
+    return next();
+  }
   // Apply API key authentication for all other routes
   return apiKeyMiddleware(req, res, next);
 });
@@ -80,6 +88,10 @@ app.use('/api', (req, res, next) => {
   }
   // Skip JWT authentication for teams/:teamId/employees endpoint
   if (req.path.match(/^\/teams\/\d+\/employees$/) && req.method === 'GET') {
+    return next();
+  }
+  // Skip JWT authentication for teams/:teamId/employees-with-password endpoint
+  if (req.path.match(/^\/teams\/\d+\/employees-with-password$/) && req.method === 'GET') {
     return next();
   }
   // Skip JWT authentication for employee/skills endpoint (employee login)
@@ -119,19 +131,18 @@ process.on('SIGINT', () => {
 });
 
 // Close server cleanly
-function closeServer() {
-  db.close(err => {
-    if (err) {
-      console.error('Error closing database:', err.message);
-    } else {
-      console.log('Database connection closed');
-    }
-    
-    // Close server
-    server.close(() => {
-      console.log('HTTP server closed');
-      process.exit(0);
-    });
+async function closeServer() {
+  try {
+    await pool.end();
+    console.log('Database connection closed');
+  } catch (err) {
+    console.error('Error closing database:', err.message);
+  }
+  
+  // Close server
+  server.close(() => {
+    console.log('HTTP server closed');
+    process.exit(0);
   });
 }
 

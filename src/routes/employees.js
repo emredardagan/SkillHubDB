@@ -1,6 +1,6 @@
 const express = require('express');
 const router = express.Router();
-const { db } = require('../config/db');
+const { pool, query } = require('../config/db');
 const { v4: uuidv4 } = require('uuid');
 
 /**
@@ -90,28 +90,28 @@ const { v4: uuidv4 } = require('uuid');
  *       500:
  *         description: Server error
  */
-router.get('/all', (req, res) => {
-  // Use a more defensive query that works even if some columns are missing
-  const sql = `
-    SELECT 
-      e.id,
-      e.name,
-      e.team_id as teamId,
-      t.name as teamName,
-      IFNULL(e.email, '') as email,
-      IFNULL(e.position, '') as position
-    FROM 
-      employees e
-    LEFT JOIN 
-      teams t ON e.team_id = t.id
-  `;
-  
-  db.all(sql, [], (err, employees) => {
-    if (err) {
-      return res.status(500).json({ error: err.message });
-    }
-    res.json({ employees });
-  });
+router.get('/all', async (req, res) => {
+  try {
+    // Use a more defensive query that works even if some columns are missing
+    const sql = `
+      SELECT 
+        e.id,
+        e.name,
+        e.team_id as teamId,
+        t.name as teamName,
+        COALESCE(e.email, '') as email,
+        COALESCE(e.position, '') as position
+      FROM 
+        employees e
+      LEFT JOIN 
+        teams t ON e.team_id = t.id
+    `;
+    
+    const result = await query(sql, []);
+    res.json({ employees: result.rows });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
 });
 
 /**
@@ -160,35 +160,34 @@ router.get('/all', (req, res) => {
  *       500:
  *         description: Server error
  */
-router.post('/team', (req, res) => {
+router.post('/team', async (req, res) => {
   const { employeeId } = req.body;
   
   if (!employeeId) {
     return res.status(401).json({ error: 'Employee ID is required' });
   }
   
-  const sql = `
-    SELECT 
-      t.id, 
-      t.name, 
-      t.description, 
-      t.exportDate
-    FROM teams t
-    JOIN employees e ON t.id = e.team_id
-    WHERE e.id = ?
-  `;
-  
-  db.get(sql, [employeeId], (err, team) => {
-    if (err) {
-      return res.status(500).json({ error: err.message });
-    }
+  try {
+    const sql = `
+      SELECT 
+        t.id, 
+        t.name, 
+        t.description
+      FROM teams t
+      JOIN employees e ON t.id = e.team_id
+      WHERE e.id = $1
+    `;
     
-    if (!team) {
+    const result = await query(sql, [employeeId]);
+    
+    if (result.rows.length === 0) {
       return res.status(404).json({ error: 'Employee not found or not assigned to any team' });
     }
     
-    res.json({ team });
-  });
+    res.json({ team: result.rows[0] });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
 });
 
 /**
@@ -274,7 +273,7 @@ router.post('/team', (req, res) => {
  *       500:
  *         description: Server error
  */
-router.post('/login', (req, res) => {
+router.post('/login', async (req, res) => {
   const { email, password } = req.body;
   
   if (!email || !password) {
@@ -295,23 +294,20 @@ router.post('/login', (req, res) => {
       t.name as teamName
     FROM employees e
     LEFT JOIN teams t ON e.team_id = t.id
-    WHERE e.email = ? AND e.password = ?
+    WHERE e.email = $1 AND e.password = $2
   `;
   
-  db.get(verifySQL, [email, password], (err, employee) => {
-    if (err) {
-      return res.status(500).json({ 
-        success: false,
-        error: err.message 
-      });
-    }
+  try {
+    const result = await query(verifySQL, [email, password]);
     
-    if (!employee) {
+    if (result.rows.length === 0) {
       return res.status(401).json({ 
         success: false,
         error: 'Invalid email or password' 
       });
     }
+    
+    const employee = result.rows[0];
     
     // Generate JWT token for the employee
     const jwt = require('jsonwebtoken');
@@ -343,7 +339,12 @@ router.post('/login', (req, res) => {
         teamName: employee.teamName || ''
       }
     });
-  });
+  } catch (err) {
+    return res.status(500).json({ 
+      success: false,
+      error: err.message 
+    });
+  }
 });
 
 /**
@@ -460,7 +461,7 @@ router.post('/login', (req, res) => {
  *       500:
  *         description: Server error
  */
-router.post('/skills', (req, res) => {
+router.post('/skills', async (req, res) => {
   const { email, password } = req.body;
   
   if (!email || !password) {
@@ -470,34 +471,31 @@ router.post('/skills', (req, res) => {
     });
   }
   
-  // First verify the employee's email and password, and get employee details with team info
-  const verifySQL = `
-    SELECT 
-      e.id,
-      e.name,
-      e.email,
-      e.position,
-      e.team_id as teamId,
-      t.name as teamName
-    FROM employees e
-    LEFT JOIN teams t ON e.team_id = t.id
-    WHERE e.email = ? AND e.password = ?
-  `;
-  
-  db.get(verifySQL, [email, password], (err, employee) => {
-    if (err) {
-      return res.status(500).json({ 
-        success: false,
-        error: err.message 
-      });
-    }
+  try {
+    // First verify the employee's email and password, and get employee details with team info
+    const verifySQL = `
+      SELECT 
+        e.id,
+        e.name,
+        e.email,
+        e.position,
+        e.team_id as teamId,
+        t.name as teamName
+      FROM employees e
+      LEFT JOIN teams t ON e.team_id = t.id
+      WHERE e.email = $1 AND e.password = $2
+    `;
     
-    if (!employee) {
+    const employeeResult = await query(verifySQL, [email, password]);
+    
+    if (employeeResult.rows.length === 0) {
       return res.status(401).json({ 
         success: false,
         error: 'Invalid email or password' 
       });
     }
+    
+    const employee = employeeResult.rows[0];
     
     // Generate JWT token for the employee
     const jwt = require('jsonwebtoken');
@@ -516,7 +514,7 @@ router.post('/skills', (req, res) => {
     });
     
     // If authentication successful, get the skills
-    const sql = `
+    const skillsSQL = `
       SELECT DISTINCT
         s.id,
         s.name,
@@ -530,34 +528,32 @@ router.post('/skills', (req, res) => {
       JOIN
         employee_skills es ON s.id = es.skill_id
       WHERE 
-        es.employee_id = ?
+        es.employee_id = $1
     `;
     
-    db.all(sql, [employee.id], (err, skills) => {
-      if (err) {
-        return res.status(500).json({ 
-          success: false,
-          error: err.message 
-        });
-      }
-      
-      // Return response with employee info, skills, and JWT token
-      res.json({ 
-        success: true,
-        message: 'Employee authentication successful',
-        token: token,
-        employee: {
-          id: employee.id,
-          name: employee.name,
-          email: employee.email,
-          position: employee.position || '',
-          teamId: employee.teamId,
-          teamName: employee.teamName || ''
-        },
-        skills: skills || []
-      });
+    const skillsResult = await query(skillsSQL, [employee.id]);
+    
+    // Return response with employee info, skills, and JWT token
+    res.json({ 
+      success: true,
+      message: 'Employee authentication successful',
+      token: token,
+      employee: {
+        id: employee.id,
+        name: employee.name,
+        email: employee.email,
+        position: employee.position || '',
+        teamId: employee.teamId,
+        teamName: employee.teamName || ''
+      },
+      skills: skillsResult.rows || []
     });
-  });
+  } catch (err) {
+    return res.status(500).json({ 
+      success: false,
+      error: err.message 
+    });
+  }
 });
 
 /**
@@ -635,44 +631,44 @@ router.post('/skills', (req, res) => {
  *       500:
  *         description: Server error
  */
-router.post('/skills-with-scores', (req, res) => {
+router.post('/skills-with-scores', async (req, res) => {
   const { employeeId } = req.body;
   
   if (!employeeId) {
     return res.status(400).json({ error: 'Employee ID is required' });
   }
   
-  // Get the skills with scores directly without password verification
-  const sql = `
-    SELECT 
-      s.id,
-      s.name,
-      s.group_id as groupId,
-      sg.name as groupName,
-      es.score,
-      es.selfScore
-    FROM 
-      skills s
-    JOIN
-      skill_groups sg ON s.group_id = sg.id
-    JOIN
-      employee_skills es ON s.id = es.skill_id
-    WHERE 
-      es.employee_id = ?
-  `;
-  
-  db.all(sql, [employeeId], (err, skills) => {
-    if (err) {
-      return res.status(500).json({ error: err.message });
-    }
+  try {
+    // Get the skills with scores directly without password verification
+    const sql = `
+      SELECT 
+        s.id,
+        s.name,
+        s.group_id as groupId,
+        sg.name as groupName,
+        es.score,
+        es.self_score as selfScore
+      FROM 
+        skills s
+      JOIN
+        skill_groups sg ON s.group_id = sg.id
+      JOIN
+        employee_skills es ON s.id = es.skill_id
+      WHERE 
+        es.employee_id = $1
+    `;
+    
+    const result = await query(sql, [employeeId]);
     
     // Return empty array instead of 404 error
-    if (!skills || skills.length === 0) {
+    if (!result.rows || result.rows.length === 0) {
       return res.json({ skills: [] });
     }
     
-    res.json({ skills });
-  });
+    res.json({ skills: result.rows });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
 });
 
 /**
@@ -727,28 +723,28 @@ router.post('/skills-with-scores', (req, res) => {
  *       500:
  *         description: Server error
  */
-router.post('/', (req, res) => {
+router.post('/', async (req, res) => {
   const { name, teamId, email, position, password } = req.body;
   
   if (!name || !teamId || !email || !position) {
     return res.status(400).json({ error: 'All fields are required' });
   }
   
-  // Use provided password or null
-  const employeePassword = password || null;
-  
-  const sql = `
-    INSERT INTO employees (name, team_id, email, position, password)
-    VALUES (?, ?, ?, ?, ?)
-  `;
-  
-  db.run(sql, [name, teamId, email, position, employeePassword], function(err) {
-    if (err) {
-      return res.status(500).json({ error: err.message });
-    }
+  try {
+    // Use provided password or null
+    const employeePassword = password || null;
+    
+    const sql = `
+      INSERT INTO employees (name, team_id, email, position, password)
+      VALUES ($1, $2, $3, $4, $5)
+      RETURNING id
+    `;
+    
+    const result = await query(sql, [name, teamId, email, position, employeePassword]);
+    const newEmployeeId = result.rows[0].id;
     
     const employee = {
-      id: this.lastID,
+      id: newEmployeeId,
       name,
       teamId,
       email,
@@ -757,7 +753,9 @@ router.post('/', (req, res) => {
     };
     
     res.status(201).json({ employee });
-  });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
 });
 
 /**
@@ -821,7 +819,7 @@ router.post('/', (req, res) => {
  *       500:
  *         description: Server error
  */
-router.put('/:id', (req, res) => {
+router.put('/:id', async (req, res) => {
   const employeeId = req.params.id;
   const { name, teamId, email, position, password } = req.body;
   
@@ -829,50 +827,35 @@ router.put('/:id', (req, res) => {
     return res.status(400).json({ error: 'Name, teamId, email, and position are required' });
   }
   
-  // First check if employee exists
-  db.get('SELECT * FROM employees WHERE id = ?', [employeeId], (err, employee) => {
-    if (err) {
-      return res.status(500).json({ error: err.message });
-    }
+  try {
+    // First check if employee exists
+    const checkResult = await query('SELECT * FROM employees WHERE id = $1', [employeeId]);
     
-    if (!employee) {
+    if (checkResult.rows.length === 0) {
       return res.status(404).json({ error: 'Employee not found' });
     }
     
     // If password is provided, use it; otherwise, keep the existing password
-    const updateSql = `
-      UPDATE employees 
-      SET name = ?, team_id = ?, email = ?, position = ?
-      ${password ? ', password = ?' : ''}
-      WHERE id = ?
-    `;
+    const updateSql = password 
+      ? `UPDATE employees SET name = $1, team_id = $2, email = $3, position = $4, password = $5 WHERE id = $6`
+      : `UPDATE employees SET name = $1, team_id = $2, email = $3, position = $4 WHERE id = $5`;
     
     const params = password 
       ? [name, teamId, email, position, password, employeeId] 
       : [name, teamId, email, position, employeeId];
     
-    db.run(updateSql, params, function(err) {
-      if (err) {
-        return res.status(500).json({ error: err.message });
-      }
-      
-      // Return updated employee data
-      db.get(
-        `SELECT 
-          id, name, team_id as teamId, email, position, password 
-         FROM employees 
-         WHERE id = ?`, 
-        [employeeId], 
-        (err, updatedEmployee) => {
-          if (err) {
-            return res.status(500).json({ error: err.message });
-          }
-          
-          res.json({ employee: updatedEmployee });
-        }
-      );
-    });
-  });
+    await query(updateSql, params);
+    
+    // Return updated employee data
+    const updatedResult = await query(
+      `SELECT id, name, team_id as teamId, email, position, password FROM employees WHERE id = $1`, 
+      [employeeId]
+    );
+    
+    res.json({ employee: updatedResult.rows[0] });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
 });
 
 /**
@@ -955,7 +938,7 @@ router.put('/:id', (req, res) => {
  *       500:
  *         description: Server error
  */
-router.post('/update-self-score', (req, res) => {
+router.post('/update-self-score', async (req, res) => {
   const { employeeId, skills } = req.body;
   
   // Validate required fields
@@ -975,83 +958,64 @@ router.post('/update-self-score', (req, res) => {
     }
   }
   
-  // Process each skill update
-  const updatedSkills = [];
-  let completedUpdates = 0;
-  
-  skills.forEach(skill => {
-    // Check if the employee has this skill
-    db.get(
-      'SELECT * FROM employee_skills WHERE employee_id = ? AND skill_id = ?',
-      [employeeId, skill.skillId],
-      (err, employeeSkill) => {
-        if (err) {
-          updatedSkills.push({
-            skillId: skill.skillId,
-            selfScore: skill.selfScore,
-            status: 'error',
-            message: err.message
-          });
-          checkCompletion();
-          return;
-        }
+  try {
+    const updatedSkills = [];
+    
+    // Process each skill update sequentially
+    for (const skill of skills) {
+      try {
+        // Check if the employee has this skill
+        const employeeSkillResult = await query(
+          'SELECT * FROM employee_skills WHERE employee_id = $1 AND skill_id = $2',
+          [employeeId, skill.skillId]
+        );
         
-        if (!employeeSkill) {
+        if (employeeSkillResult.rows.length === 0) {
           updatedSkills.push({
             skillId: skill.skillId,
             selfScore: skill.selfScore,
             status: 'error',
             message: 'Skill not found for this employee'
           });
-          checkCompletion();
-          return;
+          continue;
         }
         
         // Update the self-score
-        db.run(
-          'UPDATE employee_skills SET selfScore = ? WHERE employee_id = ? AND skill_id = ?',
-          [skill.selfScore, employeeId, skill.skillId],
-          function(err) {
-            if (err) {
-              updatedSkills.push({
-                skillId: skill.skillId,
-                selfScore: skill.selfScore,
-                status: 'error',
-                message: err.message
-              });
-            } else if (this.changes === 0) {
-              updatedSkills.push({
-                skillId: skill.skillId,
-                selfScore: skill.selfScore,
-                status: 'error',
-                message: 'Failed to update self-score'
-              });
-            } else {
-              updatedSkills.push({
-                skillId: skill.skillId,
-                selfScore: skill.selfScore,
-                status: 'success'
-              });
-            }
-            
-            checkCompletion();
-          }
+        const updateResult = await query(
+          'UPDATE employee_skills SET self_score = $1 WHERE employee_id = $2 AND skill_id = $3',
+          [skill.selfScore, employeeId, skill.skillId]
         );
+        
+        if (updateResult.rowCount === 0) {
+          updatedSkills.push({
+            skillId: skill.skillId,
+            selfScore: skill.selfScore,
+            status: 'error',
+            message: 'Failed to update self-score'
+          });
+        } else {
+          updatedSkills.push({
+            skillId: skill.skillId,
+            selfScore: skill.selfScore,
+            status: 'success'
+          });
+        }
+      } catch (skillErr) {
+        updatedSkills.push({
+          skillId: skill.skillId,
+          selfScore: skill.selfScore,
+          status: 'error',
+          message: skillErr.message
+        });
       }
-    );
-  });
-  
-  // Helper function to check if all updates are completed
-  function checkCompletion() {
-    completedUpdates++;
-    
-    if (completedUpdates === skills.length) {
-      // All updates are completed, send response
-      res.json({
-        message: 'Self-scores updated successfully',
-        updatedSkills
-      });
     }
+    
+    res.json({
+      message: 'Self-scores updated successfully',
+      updatedSkills
+    });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
   }
 });
 
