@@ -285,7 +285,7 @@ router.get('/teamData/:teamId', async (req, res) => {
               'skillId', s.id,
               'skillName', s.name,
               'score', COALESCE(es.score, 0),
-              'selfScore', COALESCE(es.self_score, 0)
+                              'selfScore', COALESCE(es.self_score, 0)
             )
           ) FILTER (WHERE s.id IS NOT NULL), 
           '[]'
