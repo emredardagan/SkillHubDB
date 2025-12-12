@@ -39,7 +39,7 @@ router.get('/teamDetails/:teamId', async (req, res) => {
   try {
     // Get comprehensive team data
     const teamResult = await query(
-      'SELECT id, name, description, export_date as exportDate, password FROM teams WHERE id = $1', 
+      'SELECT id, name, description, exportdate as exportDate, password FROM teams WHERE id = $1', 
       [teamId]
     );
     

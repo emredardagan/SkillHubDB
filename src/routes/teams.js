@@ -173,7 +173,7 @@ router.get('/:teamId/employees', async (req, res) => {
     `, [teamId]);
     
     // Use the team's exportDate or current date if not available
-    const exportDate = team.export_date || new Date().toISOString();
+    const exportDate = team.exportdate || new Date().toISOString();
     
     res.json({ 
       employees: employeesResult.rows,
@@ -266,7 +266,7 @@ router.get('/:teamId/employees-with-password', async (req, res) => {
     `, [teamId]);
     
     // Use the team's exportDate or current date if not available
-    const exportDate = team.export_date || new Date().toISOString();
+    const exportDate = team.exportdate || new Date().toISOString();
     
     res.json({ 
       employees: employeesResult.rows,
@@ -546,7 +546,7 @@ router.post('/register', async (req, res) => {
     const teamDescription = description ? description.trim() : null;
     
     const insertResult = await query(
-      'INSERT INTO teams (name, description, password, export_date) VALUES ($1, $2, $3, $4) RETURNING id', 
+      'INSERT INTO teams (name, description, password, exportdate) VALUES ($1, $2, $3, $4) RETURNING id', 
       [teamName.trim(), teamDescription, password, exportDate]
     );
     

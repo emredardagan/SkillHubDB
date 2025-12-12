@@ -29,16 +29,16 @@ const { query } = require('../../config/db');
 router.post('/update-schema', async (req, res) => {
   try {
     // PostgreSQL'de column eklemek için ALTER TABLE kullanıyoruz
-    await query('ALTER TABLE teams ADD COLUMN IF NOT EXISTS export_date TEXT');
+    await query('ALTER TABLE teams ADD COLUMN IF NOT EXISTS exportdate TEXT');
     
     res.json({ 
-      message: 'Database schema updated successfully. Added export_date column to teams table.' 
+      message: 'Database schema updated successfully. Added exportdate column to teams table.' 
     });
   } catch (err) {
     // Eğer column zaten varsa PostgreSQL bir error verebilir, ama IF NOT EXISTS kullandık
     if (err.message.includes('already exists')) {
       return res.json({ 
-        message: 'Schema already updated. export_date column already exists.' 
+        message: 'Schema already updated. exportdate column already exists.' 
       });
     }
     res.status(500).json({ error: err.message });

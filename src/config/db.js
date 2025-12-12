@@ -23,7 +23,7 @@ async function createDefaultAdminTeam() {
       const exportDate = new Date().toISOString();
       
       const result = await client.query(
-        'INSERT INTO teams (name, description, password, export_date) VALUES ($1, $2, $3, $4) RETURNING id',
+        'INSERT INTO teams (name, description, password, exportdate) VALUES ($1, $2, $3, $4) RETURNING id',
         [DEFAULT_ADMIN_TEAM.name, DEFAULT_ADMIN_TEAM.description, DEFAULT_ADMIN_TEAM.password, exportDate]
       );
       
@@ -54,9 +54,23 @@ async function initializeTables() {
         id SERIAL PRIMARY KEY,
         name VARCHAR(255) NOT NULL UNIQUE,
         description TEXT,
-        export_date TIMESTAMP,
+        exportdate TIMESTAMP,
         password VARCHAR(255)
       )
+    `);
+    
+    // Ensure id column is PRIMARY KEY if table already exists
+    await client.query(`
+      DO $$ 
+      BEGIN 
+        IF NOT EXISTS (
+          SELECT 1 FROM information_schema.table_constraints 
+          WHERE constraint_name = 'teams_pkey' 
+          AND table_name = 'teams'
+        ) THEN
+          ALTER TABLE teams ADD PRIMARY KEY (id);
+        END IF;
+      END $$;
     `);
     console.log('teams table ready');
 
@@ -81,6 +95,35 @@ async function initializeTables() {
         short_name VARCHAR(100),
         has_average INTEGER DEFAULT 0
       )
+    `);
+    
+    // Add team_id column if it doesn't exist (for existing tables)
+    await client.query(`
+      DO $$ 
+      BEGIN 
+        IF NOT EXISTS (
+          SELECT 1 FROM information_schema.columns 
+          WHERE table_name = 'skill_groups' AND column_name = 'team_id'
+        ) THEN
+          ALTER TABLE skill_groups ADD COLUMN team_id INTEGER;
+        END IF;
+      END $$;
+    `);
+    
+    // Add foreign key constraint if it doesn't exist
+    await client.query(`
+      DO $$ 
+      BEGIN 
+        IF NOT EXISTS (
+          SELECT 1 FROM information_schema.table_constraints 
+          WHERE constraint_name = 'skill_groups_team_id_fkey' 
+          AND table_name = 'skill_groups'
+        ) THEN
+          ALTER TABLE skill_groups 
+          ADD CONSTRAINT skill_groups_team_id_fkey 
+          FOREIGN KEY (team_id) REFERENCES teams(id);
+        END IF;
+      END $$;
     `);
     console.log('skill_groups table ready');
 
@@ -122,7 +165,8 @@ async function initializeTables() {
 // Connect to the database and initialize tables
 async function dbConnect() {
   try {
-    await pool.connect();
+    // Test connection by running a simple query
+    await pool.query('SELECT NOW()');
     console.log('Connected to the PostgreSQL database.');
     await initializeTables();
   } catch (err) {

@@ -59,15 +59,15 @@ const { v4: uuidv4 } = require('uuid');
  * @swagger
  * /api/employee/all:
  *   get:
- *     summary: Get all employees regardless of team
- *     description: Returns a list of all employees in the system with their team names
+ *     summary: Get employees based on team authorization
+ *     description: Returns a list of employees. System Admin team can see all employees from all teams, while regular teams can only see their own team members.
  *     tags: [Employee]
  *     security:
  *       - ApiKeyAuth: []
  *         BearerAuth: []
  *     responses:
  *       200:
- *         description: List of all employees
+ *         description: List of employees (all employees for System Admin, team employees for regular teams)
  *         content:
  *           application/json:
  *             schema:
@@ -92,22 +92,47 @@ const { v4: uuidv4 } = require('uuid');
  */
 router.get('/all', async (req, res) => {
   try {
-    // Use a more defensive query that works even if some columns are missing
-    const sql = `
-      SELECT 
-        e.id,
-        e.name,
-        e.team_id as teamId,
-        t.name as teamName,
-        COALESCE(e.email, '') as email,
-        COALESCE(e.position, '') as position
-      FROM 
-        employees e
-      LEFT JOIN 
-        teams t ON e.team_id = t.id
-    `;
+    // Check if this is a System Admin request
+    const isSystemAdmin = req.team && req.team.name === 'System Admin';
     
-    const result = await query(sql, []);
+    let sql;
+    let params = [];
+    
+    if (isSystemAdmin) {
+      // System Admin can see all employees from all teams
+      sql = `
+        SELECT 
+          e.id,
+          e.name,
+          e.team_id as teamId,
+          t.name as teamName,
+          COALESCE(e.email, '') as email,
+          COALESCE(e.position, '') as position
+        FROM 
+          employees e
+        LEFT JOIN 
+          teams t ON e.team_id = t.id
+      `;
+    } else {
+      // Regular teams can only see their own employees
+      sql = `
+        SELECT 
+          e.id,
+          e.name,
+          e.team_id as teamId,
+          t.name as teamName,
+          COALESCE(e.email, '') as email,
+          COALESCE(e.position, '') as position
+        FROM 
+          employees e
+        LEFT JOIN 
+          teams t ON e.team_id = t.id
+        WHERE e.team_id = $1
+      `;
+      params = [req.team.id];
+    }
+    
+    const result = await query(sql, params);
     res.json({ employees: result.rows });
   } catch (err) {
     return res.status(500).json({ error: err.message });

@@ -105,7 +105,7 @@ async function importData(data) {
       const exportDate = data.exportDate || new Date().toISOString();
       
       await query(
-        'UPDATE teams SET description = $1, export_date = $2 WHERE id = $3',
+        'UPDATE teams SET description = $1, exportdate = $2 WHERE id = $3',
         [teamDescription, exportDate, teamId]
       );
     } else {
@@ -115,7 +115,7 @@ async function importData(data) {
       const teamPassword = uuidv4().substring(0, 8);
       
       const newTeamResult = await query(
-        'INSERT INTO teams (name, description, export_date, password) VALUES ($1, $2, $3, $4) RETURNING id',
+        'INSERT INTO teams (name, description, exportdate, password) VALUES ($1, $2, $3, $4) RETURNING id',
         [data.teamName, teamDescription, exportDate, teamPassword]
       );
       teamId = newTeamResult.rows[0].id;

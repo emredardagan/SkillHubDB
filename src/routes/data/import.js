@@ -261,8 +261,8 @@ router.get('/teamData/:teamId', async (req, res) => {
     
     // Get team data - include password if super admin
     const teamQuery = isSuperAdmin 
-      ? 'SELECT id, name as teamName, description, export_date as exportDate, password FROM teams WHERE id = $1'
-      : 'SELECT id, name as teamName, export_date as exportDate FROM teams WHERE id = $1';
+      ? 'SELECT id, name as teamName, description, exportdate as exportDate, password FROM teams WHERE id = $1'
+      : 'SELECT id, name as teamName, exportdate as exportDate FROM teams WHERE id = $1';
       
     const teamResult = await query(teamQuery, [teamId]);
     
