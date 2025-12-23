@@ -158,6 +158,23 @@ router.post('/save', (req, res) => {
       });
     })
     .catch(err => {
+      // Log detailed error information
+      console.error('=== IMPORT DATA ERROR ===');
+      console.error('Error message:', err.message);
+      console.error('Error stack:', err.stack);
+      console.error('Team name:', data.teamName);
+      console.error('Employee count:', data.employees?.length || 0);
+      console.error('Group count:', data.groups?.length || 0);
+      if (data.employees && data.employees.length > 0) {
+        console.error('First employee:', data.employees[0].name);
+        if (data.employees[0].skills) {
+          console.error('First employee skills count:', data.employees[0].skills.length);
+          if (data.employees[0].skills.length > 0) {
+            console.error('First skill:', JSON.stringify(data.employees[0].skills[0], null, 2));
+          }
+        }
+      }
+      console.error('========================');
       res.status(500).json({ error: err.message });
     });
 });

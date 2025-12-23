@@ -46,7 +46,9 @@ app.use(cors({
   maxAge: 86400 // CORS cache duration (24 hours)
 }));
 
-app.use(express.json());
+// Increase JSON payload limit to 50MB to handle large data imports
+app.use(express.json({ limit: '50mb' }));
+app.use(express.urlencoded({ limit: '50mb', extended: true }));
 
 // Setup Swagger
 swaggerDocs(app);
