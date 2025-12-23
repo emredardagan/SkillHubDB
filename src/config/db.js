@@ -72,6 +72,43 @@ async function initializeTables() {
         END IF;
       END $$;
     `);
+    
+    // Ensure sequence exists and is properly linked to teams.id
+    // Check if sequence exists
+    const sequenceCheck = await client.query(`
+      SELECT 1 FROM pg_sequences WHERE sequencename = 'teams_id_seq'
+    `);
+    
+    if (sequenceCheck.rows.length === 0) {
+      // Create sequence if it doesn't exist
+      await client.query(`CREATE SEQUENCE IF NOT EXISTS teams_id_seq`);
+      
+      // Get max id from teams table
+      const maxIdResult = await client.query('SELECT COALESCE(MAX(id), 0) as max_id FROM teams');
+      const maxId = parseInt(maxIdResult.rows[0].max_id) || 0;
+      
+      // Set sequence to start from max id + 1
+      await client.query(`SELECT setval('teams_id_seq', $1, false)`, [maxId + 1]);
+      
+      // Link sequence to column
+      await client.query(`ALTER TABLE teams ALTER COLUMN id SET DEFAULT nextval('teams_id_seq')`);
+      
+      // Set sequence ownership
+      await client.query(`ALTER SEQUENCE teams_id_seq OWNED BY teams.id`);
+    } else {
+      // Sequence exists, ensure it's linked to the column
+      await client.query(`ALTER TABLE teams ALTER COLUMN id SET DEFAULT nextval('teams_id_seq')`);
+      
+      // Update sequence value if needed (set to max id + 1 if current value is lower)
+      const maxIdResult = await client.query('SELECT COALESCE(MAX(id), 0) as max_id FROM teams');
+      const maxId = parseInt(maxIdResult.rows[0].max_id) || 0;
+      const currentValResult = await client.query('SELECT last_value FROM teams_id_seq');
+      const currentVal = parseInt(currentValResult.rows[0].last_value) || 0;
+      
+      if (maxId >= currentVal) {
+        await client.query(`SELECT setval('teams_id_seq', $1, false)`, [maxId + 1]);
+      }
+    }
     console.log('teams table ready');
 
     // Create employees table

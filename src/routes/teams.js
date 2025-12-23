@@ -546,9 +546,14 @@ router.post('/register', async (req, res) => {
     const teamDescription = description ? description.trim() : null;
     
     const insertResult = await query(
-      'INSERT INTO teams (name, description, password, exportdate) VALUES ($1, $2, $3, $4) RETURNING id', 
+      'INSERT INTO teams (name, description, password, exportdate) VALUES ($1, $2, $3, $4::timestamp) RETURNING id', 
       [teamName.trim(), teamDescription, password, exportDate]
     );
+    
+    // Check if insert was successful
+    if (!insertResult || !insertResult.rows || insertResult.rows.length === 0) {
+      throw new Error('Failed to create team: No ID returned from database');
+    }
     
     const newTeamId = insertResult.rows[0].id;
     
@@ -564,9 +569,20 @@ router.post('/register', async (req, res) => {
       }
     });
   } catch (err) {
+    // Log the error for debugging
+    console.error('Team registration error:', err);
+    console.error('Error details:', {
+      message: err.message,
+      code: err.code,
+      detail: err.detail,
+      constraint: err.constraint
+    });
+    
+    // Return more detailed error message
     return res.status(500).json({ 
       success: false, 
-      error: 'Internal server error' 
+      error: 'Internal server error',
+      message: err.message || 'An unexpected error occurred during team registration'
     });
   }
 });
